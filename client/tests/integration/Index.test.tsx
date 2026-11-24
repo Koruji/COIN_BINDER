@@ -114,4 +114,26 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.getAllByText("30,00").length).toBeGreaterThan(0);
     expect(screen.queryByText("50,00")).not.toBeOnTheScreen();
   });
+
+  test("opens and closes the add category dialog from the add button", async () => {
+    const user = userEvent.setup();
+    mockUseCategories.mockReturnValue({
+      categories: [],
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    expect(screen.queryByText("Ajouter une catégorie", { exact: true })).not.toBeOnTheScreen();
+
+    await user.press(screen.getByText("+ Ajouter une catégorie"));
+
+    expect(screen.getByText("Ajouter une catégorie", { exact: true })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Fermer" }));
+
+    expect(screen.queryByText("Ajouter une catégorie", { exact: true })).not.toBeOnTheScreen();
+  });
 });

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { CategoryBar } from "@/components/CategoryBar";
 import { BinderCard } from "@/components/BinderCard";
@@ -54,7 +54,7 @@ function createStyles(scale: number, colors: Palette) {
     },
     empty: {
       alignItems: "center",
-      paddingVertical: s(20),
+      paddingTop: s(20),
     },
     emptyRow: {
       flexDirection: "row",
@@ -66,14 +66,15 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoSemiBold,
       fontSize: s(12),
     },
+    emptyMessage: {
+      color: colors.text,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(12),
+    },
     emptyIcon: {
       width: s(30),
       height: s(21),
       transform: [{ translateY: -s(3) }],
-    },
-    addButton: {
-      paddingHorizontal: s(4),
-      paddingTop: s(14),
     },
   });
 }
@@ -89,28 +90,32 @@ export function CategoriesCard({
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const cardColor = color ?? colors.categories;
   const total = totalAmount(categories);
-  const addButton = (
-    <Pressable accessibilityRole="button" onPress={onAddCategory} style={styles.addButton}>
-      <Text style={[styles.emptyText, { color: cardColor }]}>+ Ajouter une catégorie</Text>
-    </Pressable>
-  );
 
   if (categories.length === 0) {
     return (
-      <BinderCard title="Catégories" color={cardColor}>
+      <BinderCard
+        title="Catégories"
+        color={cardColor}
+        actionLabel="+ Ajouter une catégorie"
+        onAction={onAddCategory}
+      >
         <View style={styles.empty}>
           <View style={styles.emptyRow}>
-            <Text style={styles.emptyText}>Aucune catégorie de saisie</Text>
+            <Text style={styles.emptyMessage}>Aucune catégorie de saisie</Text>
             <Image source={noElement} style={styles.emptyIcon} contentFit="contain" />
           </View>
         </View>
-        {addButton}
       </BinderCard>
     );
   }
 
   return (
-    <BinderCard title="Catégories" color={cardColor}>
+    <BinderCard
+      title="Catégories"
+      color={cardColor}
+      actionLabel="+ Ajouter une catégorie"
+      onAction={onAddCategory}
+    >
       <View style={styles.header}>
         <Text style={styles.count}>
           {categories.length} {categories.length > 1 ? "catégories" : "catégorie"}
@@ -130,7 +135,6 @@ export function CategoriesCard({
           />
         ))}
       </View>
-      {addButton}
     </BinderCard>
   );
 }

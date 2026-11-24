@@ -19,6 +19,7 @@ export default function Index() {
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const [dialogCategory, setDialogCategory] = useState<string | null>(null);
+  const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
   const { categories, loading, error, reload } = useCategories();
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
@@ -76,6 +77,7 @@ export default function Index() {
                 <CategoriesCard
                   categories={periodCategories}
                   onManageExpenses={(category) => setDialogCategory(category.name)}
+                  onAddCategory={() => setAddCategoryOpen(true)}
                 />
               )}
             </View>
@@ -87,6 +89,13 @@ export default function Index() {
         visible={dialogCategory !== null}
         onClose={() => setDialogCategory(null)}
         title={dialogCategory ?? ""}
+        blurTarget={blurTarget}
+      />
+
+      <BinderDialog
+        visible={addCategoryOpen}
+        onClose={() => setAddCategoryOpen(false)}
+        title="Ajouter une catégorie"
         blurTarget={blurTarget}
       />
     </View>
