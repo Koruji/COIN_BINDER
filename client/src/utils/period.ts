@@ -5,9 +5,12 @@ type Period = {
     month: number
 }
 
+export function toIsoMonth(period: Period): string {
+    return `${period.year}-${String(period.month + 1).padStart(2, "0")}`;
+}
+
 export function isInPeriod(isoMonth: string, period: Period): boolean {
-    const date = new Date(isoMonth);
-    return date.getUTCFullYear() === period.year && date.getUTCMonth() === period.month;
+    return isoMonth === toIsoMonth(period);
 }
 
 export function filterByPeriod(rows: CategoryRow[], period: Period): CategoryRow[] {

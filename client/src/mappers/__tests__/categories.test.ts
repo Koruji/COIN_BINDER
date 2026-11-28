@@ -15,7 +15,7 @@ const makeExpense = (id: number, label: string, amount: number): Expense => ({
   label,
   user_id: 2,
   category_id: 10,
-  month: "2026-10-01T00:00:00Z",
+  month: "2026-10",
   amount,
   created_at: "2026-10-02T00:00:00Z",
 });
@@ -35,8 +35,8 @@ describe("toCategoryRow", () => {
     ]);
 
     expect(result.expenses).toEqual([
-      { id: 1, label: "Concert", amount: 200, month: "2026-10-01T00:00:00Z" },
-      { id: 2, label: "Cinéma", amount: 12.5, month: "2026-10-01T00:00:00Z" },
+      { id: 1, label: "Concert", amount: 200, month: "2026-10" },
+      { id: 2, label: "Cinéma", amount: 12.5, month: "2026-10" },
     ]);
   });
 

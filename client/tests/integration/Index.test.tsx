@@ -16,11 +16,11 @@ const categories: CategoryRow[] = [
     id: 1,
     name: "Courses",
     expenses: [
-      { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10-01T00:00:00Z" },
-      { id: 2, label: "Lidl", amount: 32.6, month: "2026-10-01T00:00:00Z" },
+      { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10" },
+      { id: 2, label: "Lidl", amount: 32.6, month: "2026-10" },
     ],
   },
-  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-10-01T00:00:00Z" }] },
+  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-10" }] },
 ];
 
 describe("[integration] Index screen + useCategories", () => {
@@ -94,8 +94,8 @@ describe("[integration] Index screen + useCategories", () => {
           id: 1,
           name: "Courses",
           expenses: [
-            { id: 1, label: "Carrefour", amount: 50, month: "2026-10-01T00:00:00Z" },
-            { id: 2, label: "Lidl", amount: 30, month: "2026-11-01T00:00:00Z" },
+            { id: 1, label: "Carrefour", amount: 50, month: "2026-10" },
+            { id: 2, label: "Lidl", amount: 30, month: "2026-11" },
           ],
         },
       ],
@@ -143,7 +143,7 @@ describe("[integration] Index screen + useCategories", () => {
         {
           id: 1,
           name: "Obligatoire",
-          expenses: [{ id: 1, label: "Loyer", amount: 369, month: "2026-10-01T00:00:00Z" }],
+          expenses: [{ id: 1, label: "Loyer", amount: 369, month: "2026-10" }],
         },
         ...categories,
       ],

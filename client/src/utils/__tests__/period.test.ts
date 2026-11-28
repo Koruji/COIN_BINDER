@@ -1,14 +1,24 @@
 import { CategoryRow } from "@/types/categories";
-import { filterByPeriod, isInPeriod } from "../period";
+import { filterByPeriod, isInPeriod, toIsoMonth } from "../period";
+
+describe("toIsoMonth", () => {
+    test.each([
+        [{ month: 0, year: 2026 }, "2026-01"],
+        [{ month: 9, year: 2026 }, "2026-10"],
+        [{ month: 11, year: 2026 }, "2026-12"],
+    ])("%o -> %s", (period, expected) => {
+        expect(toIsoMonth(period)).toBe(expected);
+    });
+});
 
 describe("isInPeriod", () => {
     test.each([
-        ["2026-10-01T00:00:00Z", { month: 9, year: 2026 }, true],
-        ["2026-10-31T23:59:59Z", { month: 9, year: 2026 }, true],
-        ["2026-10-01T00:00:00Z", { month: 10, year: 2026 }, false],
-        ["2026-10-01T00:00:00Z", { month: 9, year: 2025 }, false],
-        ["2026-01-01T00:00:00Z", { month: 0, year: 2026 }, true],
-        ["2026-12-01T00:00:00Z", { month: 11, year: 2026 }, true],
+        ["2026-10", { month: 9, year: 2026 }, true],
+        ["2026-10", { month: 10, year: 2026 }, false],
+        ["2026-10", { month: 9, year: 2025 }, false],
+        ["2026-01", { month: 0, year: 2026 }, true],
+        ["2026-12", { month: 11, year: 2026 }, true],
+        ["2026-10-01T00:00:00Z", { month: 9, year: 2026 }, false],
     ])("%s in %o -> %s", (isoMonth, period, expected) => {
         expect(isInPeriod(isoMonth, period)).toBe(expected);
     });
@@ -20,14 +30,14 @@ describe("filterByPeriod", () => {
             id: 1,
             name: "Courses",
             expenses: [
-                { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10-01T00:00:00Z" },
-                { id: 2, label: "Lidl", amount: 32.6, month: "2026-11-01T00:00:00Z" },
+                { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10" },
+                { id: 2, label: "Lidl", amount: 32.6, month: "2026-11" },
             ],
         },
         {
             id: 2,
             name: "Abonnements",
-            expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-11-01T00:00:00Z" }],
+            expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-11" }],
         },
     ];
 

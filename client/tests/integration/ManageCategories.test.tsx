@@ -18,8 +18,8 @@ const categories: CategoryRow[] = [
     id: 2,
     name: "Loisirs",
     expenses: [
-      { id: 10, label: "Cinéma", amount: 12, month: "2026-10-01T00:00:00Z" },
-      { id: 11, label: "Concert", amount: 40, month: "2026-11-01T00:00:00Z" },
+      { id: 10, label: "Cinéma", amount: 12, month: "2026-10" },
+      { id: 11, label: "Concert", amount: 40, month: "2026-11" },
     ],
   },
   { id: 3, name: "Vide", expenses: [] },

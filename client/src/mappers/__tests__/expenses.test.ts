@@ -6,7 +6,7 @@ const makeExpense = (overrides: Partial<Expense> = {}): Expense => ({
   label: "Civic",
   user_id: 2,
   category_id: 3,
-  month: "2026-10-01T00:00:00Z",
+  month: "2026-10",
   amount: 350.9,
   created_at: "2026-10-02T00:00:00Z",
   ...overrides,
@@ -18,7 +18,7 @@ describe("toExpenseRow", () => {
       id: 1,
       label: "Civic",
       amount: 350.9,
-      month: "2026-10-01T00:00:00Z",
+      month: "2026-10",
     });
   });
 
@@ -29,7 +29,7 @@ describe("toExpenseRow", () => {
       id: 1,
       label: "Civic",
       amount: 350.9,
-      month: "2026-10-01T00:00:00Z",
+      month: "2026-10",
     });
   });
 
