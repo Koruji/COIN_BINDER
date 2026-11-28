@@ -8,20 +8,20 @@ const categories: CategoryRow[] = [
     id: 1,
     name: "CIVIC",
     expenses: [
-      { id: 1, label: "Assurance voiture", amount: 68.94, month: "2026-10" },
-      { id: 2, label: "Assurance voiture", amount: 88.94, month: "2026-10" },
-      { id: 3, label: "Assurance voiture", amount: 88.94, month: "2026-10" },
+      { id: 1, label: "Assurance voiture", amount: 6894, month: "2026-10" },
+      { id: 2, label: "Assurance voiture", amount: 8894, month: "2026-10" },
+      { id: 3, label: "Assurance voiture", amount: 8894, month: "2026-10" },
     ],
   },
   {
     id: 2,
     name: "Sorties, events",
-    expenses: [{ id: 1, label: "Concert", amount: 200, month: "2026-10" }],
+    expenses: [{ id: 1, label: "Concert", amount: 20000, month: "2026-10" }],
   },
   {
     id: 3,
     name: "Vêtements",
-    expenses: [{ id: 1, label: "Veste", amount: 100, month: "2026-10" }],
+    expenses: [{ id: 1, label: "Veste", amount: 10000, month: "2026-10" }],
   },
 ];
 

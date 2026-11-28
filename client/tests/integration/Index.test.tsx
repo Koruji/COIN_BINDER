@@ -16,11 +16,11 @@ const categories: CategoryRow[] = [
     id: 1,
     name: "Courses",
     expenses: [
-      { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10" },
-      { id: 2, label: "Lidl", amount: 32.6, month: "2026-10" },
+      { id: 1, label: "Carrefour", amount: 5430, month: "2026-10" },
+      { id: 2, label: "Lidl", amount: 3260, month: "2026-10" },
     ],
   },
-  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-10" }] },
+  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 1349, month: "2026-10" }] },
 ];
 
 describe("[integration] Index screen + useCategories", () => {

@@ -4,8 +4,8 @@ import { CategoryBar } from "@/components/CategoryBar";
 import { ExpenseRow } from "@/types/expenses";
 
 const expenses: ExpenseRow[] = [
-  { id: 1, label: "Assurance", amount: 68.9, month: "2026-10" },
-  { id: 2, label: "Entretien", amount: 120, month: "2026-10" },
+  { id: 1, label: "Assurance", amount: 6890, month: "2026-10" },
+  { id: 2, label: "Entretien", amount: 12000, month: "2026-10" },
 ];
 
 describe("[integration] CategoryBar + formatAmount", () => {

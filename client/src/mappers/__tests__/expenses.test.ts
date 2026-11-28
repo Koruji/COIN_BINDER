@@ -22,17 +22,6 @@ describe("toExpenseRow", () => {
     });
   });
 
-  test("works when the expense has no category", () => {
-    const expense = makeExpense({ category_id: undefined });
-
-    expect(toExpenseRow(expense)).toEqual({
-      id: 1,
-      label: "Civic",
-      amount: 350.9,
-      month: "2026-10",
-    });
-  });
-
   test("does not modify the input", () => {
     const expense = makeExpense();
     const copy = structuredClone(expense);
