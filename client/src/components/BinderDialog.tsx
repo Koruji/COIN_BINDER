@@ -138,6 +138,11 @@ export function BinderDialog({
 
       <View style={styles.dialog} accessibilityViewIsModal>
         <View style={styles.tabs}>
+          <View style={styles.titleTab}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
           <Pressable
             onPress={onClose}
             style={styles.closeTab}
@@ -147,11 +152,6 @@ export function BinderDialog({
           >
             <Image source={closeIcon} tintColor={colors.onColor} style={styles.closeIcon} />
           </Pressable>
-          <View style={styles.titleTab}>
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-          </View>
         </View>
         <View style={styles.bar} />
         <View style={styles.body}>{children}</View>

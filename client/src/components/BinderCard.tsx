@@ -1,5 +1,5 @@
 import { ReactNode, useMemo } from "react";
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -8,6 +8,8 @@ type BinderCardProps = {
   title: string;
   color?: string;
   children?: ReactNode;
+  actionLabel?: string;
+  onAction?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -40,8 +42,18 @@ function createStyles(scale: number, color: string, colors: Palette) {
       borderBottomLeftRadius: s(radii.large),
       borderBottomRightRadius: s(radii.large),
       paddingTop: s(14),
-      paddingBottom: s(18),
+      paddingBottom: s(9),
       paddingHorizontal: s(10),
+    },
+    footer: {
+      alignSelf: "flex-start",
+      paddingHorizontal: s(4),
+      paddingTop: s(14),
+    },
+    actionLabel: {
+      color: color,
+      fontFamily: fonts.monoSemiBold,
+      fontSize: s(12),
     },
     joint: {
       position: "absolute",
@@ -55,7 +67,14 @@ function createStyles(scale: number, color: string, colors: Palette) {
   });
 }
 
-export function BinderCard({ title, color, children, style }: BinderCardProps) {
+export function BinderCard({
+  title,
+  color,
+  children,
+  actionLabel,
+  onAction,
+  style,
+}: BinderCardProps) {
   const scale = useScale();
   const colors = useColors();
   const tabColor = color ?? colors.categories;
@@ -72,6 +91,11 @@ export function BinderCard({ title, color, children, style }: BinderCardProps) {
       <View style={styles.card}>
         <View style={styles.joint} />
         {children}
+        {actionLabel ? (
+          <Pressable accessibilityRole="button" onPress={onAction} style={styles.footer}>
+            <Text style={styles.actionLabel}>{actionLabel}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

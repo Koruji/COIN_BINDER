@@ -51,6 +51,8 @@ Variable optionnelle (voir [`api/.env.example`](api/.env.example)) :
 |---|---|
 | `DATABASE_URL` | `sqlite://coin_binder.db` |
 
+> Le CORS est ouvert à toutes les origines (configuration de développement, à restreindre avant la mise en production).
+
 > L'authentification n'est pas encore implémentée : toutes les requêtes sont faites avec un utilisateur factice (id `1`).
 
 ### Client
@@ -89,6 +91,8 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 | `GET` | `/categories/{id}/expenses` | Dépenses d'une catégorie |
 | `POST` | `/categories/expenses` | Crée une dépense |
 | `GET` `PUT` `DELETE` | `/categories/expenses/{id}` | Lit, modifie, supprime une dépense |
+
+Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
 
 Les erreurs ont toutes la forme `{ "message": "..." }`. Le détail complet est dans [`openapi.yaml`](openapi.yaml).
 

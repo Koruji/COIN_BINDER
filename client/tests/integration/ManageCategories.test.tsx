@@ -1,0 +1,143 @@
+import { render, screen, userEvent } from "@testing-library/react-native";
+
+import { createCategory, deleteCategory } from "@/api/categories";
+import { updateExpense } from "@/api/expenses";
+import { ManageCategories } from "@/components/ManageCategories";
+import { CategoryRow } from "@/types/categories";
+
+jest.mock("@/api/categories");
+jest.mock("@/api/expenses");
+
+const mockCreateCategory = jest.mocked(createCategory);
+const mockDeleteCategory = jest.mocked(deleteCategory);
+const mockUpdateExpense = jest.mocked(updateExpense);
+
+const categories: CategoryRow[] = [
+  { id: 1, name: "Obligatoire", expenses: [] },
+  {
+    id: 2,
+    name: "Loisirs",
+    expenses: [
+      { id: 10, label: "Cinéma", amount: 12, month: "2026-10-01T00:00:00Z" },
+      { id: 11, label: "Concert", amount: 40, month: "2026-11-01T00:00:00Z" },
+    ],
+  },
+  { id: 3, name: "Vide", expenses: [] },
+];
+
+describe("[integration] ManageCategories", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockDeleteCategory.mockResolvedValue(undefined);
+  });
+
+  test("lists the categories with their expense count, without the mandatory one", async () => {
+    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+
+    expect(screen.getByText("Loisirs")).toBeOnTheScreen();
+    expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+    expect(screen.getByText("Vide")).toBeOnTheScreen();
+    expect(screen.getByText("0 dépense")).toBeOnTheScreen();
+    expect(screen.queryByText("Obligatoire")).not.toBeOnTheScreen();
+  });
+
+  test("deletes a category without expenses directly", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    expect(mockDeleteCategory).toHaveBeenCalledWith(3);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("asks what to do with the expenses before deleting a non empty category", async () => {
+    const user = userEvent.setup();
+    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+
+    expect(screen.getByText(/contient/)).toBeOnTheScreen();
+    expect(screen.getByText(/2 dépenses/)).toBeOnTheScreen();
+    expect(mockDeleteCategory).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole("button", { name: "Annuler" }));
+
+    expect(screen.getByText("Catégories existantes")).toBeOnTheScreen();
+    expect(mockDeleteCategory).not.toHaveBeenCalled();
+  });
+
+  test("moves the expenses to the mandatory category then deletes the category", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockUpdateExpense.mockResolvedValue({} as never);
+    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
+
+    expect(mockCreateCategory).not.toHaveBeenCalled();
+    expect(mockUpdateExpense).toHaveBeenCalledWith(10, { label: "Cinéma", amount: 12, category_id: 1 });
+    expect(mockUpdateExpense).toHaveBeenCalledWith(11, { label: "Concert", amount: 40, category_id: 1 });
+    expect(mockDeleteCategory).toHaveBeenCalledWith(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("creates the mandatory category when it does not exist yet", async () => {
+    const user = userEvent.setup();
+    mockCreateCategory.mockResolvedValue({
+      id: 99,
+      user_id: 1,
+      label: "Obligatoire",
+      amount: 0,
+      created_at: "2026-10-01T00:00:00Z",
+    });
+    mockUpdateExpense.mockResolvedValue({} as never);
+    await render(<ManageCategories categories={categories.slice(1)} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
+
+    expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Obligatoire" });
+    expect(mockUpdateExpense).toHaveBeenCalledWith(10, expect.objectContaining({ category_id: 99 }));
+  });
+
+  test("keeps the category when moving an expense fails", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockUpdateExpense.mockRejectedValue(new Error("Failed to fetch"));
+    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
+
+    expect(screen.getByText("Failed to fetch")).toBeOnTheScreen();
+    expect(mockDeleteCategory).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  test("deletes the category with its expenses when asked", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: "Supprimer les dépenses" }));
+
+    expect(mockUpdateExpense).not.toHaveBeenCalled();
+    expect(mockDeleteCategory).toHaveBeenCalledWith(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("refuses to create a category named like the mandatory one", async () => {
+    const user = userEvent.setup();
+    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "obligatoire");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    expect(screen.getByText("Le nom « Obligatoire » est réservé")).toBeOnTheScreen();
+    expect(mockCreateCategory).not.toHaveBeenCalled();
+  });
+});

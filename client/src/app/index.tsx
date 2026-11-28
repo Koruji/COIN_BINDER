@@ -1,13 +1,19 @@
 import { BlurTargetView } from "expo-blur";
-import { ComponentRef, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ComponentRef, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { Header } from "@/components/Header";
-import { useColors } from "@/constants/theme";
+import { ManageCategories } from "@/components/ManageCategories";
+import { MandatoryCard } from "@/components/MandatoryCard";
+import { fonts, useColors } from "@/constants/theme";
+import { useCategories } from "@/hooks/useCategories";
 import { scaled, useScale } from "@/hooks/useScale";
+import { formatAmount, totalAmount } from "@/utils/amount";
+import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
+import { filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
 
 export default function Index() {
@@ -16,7 +22,12 @@ export default function Index() {
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const [dialogCategory, setDialogCategory] = useState<string | null>(null);
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
+  const { categories, loading, error, reload } = useCategories();
+  const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
+  const mandatoryExpenses = findMandatoryCategory(periodCategories)?.expenses ?? [];
+  const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
 
   return (
     <View style={styles.root}>
@@ -43,7 +54,7 @@ export default function Index() {
                 year={period.year}
                 remaining="1040, 61"
                 savings="100, 00"
-                expenses="1319, 39"
+                expenses={formatAmount(totalAmount(periodCategories))}
                 onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
                 onNextMonth={() => setPeriod(shiftMonth(period, 1))}
               />
@@ -58,9 +69,25 @@ export default function Index() {
                 },
               ]}
             >
-              <CategoriesCard
-                onManageExpenses={(category) => setDialogCategory(category.name)}
-              />
+              {error ? (
+                <View style={styles.feedback}>
+                  <Text style={[styles.feedbackText, { color: colors.text }]}>{error}</Text>
+                  <Pressable accessibilityRole="button" onPress={reload}>
+                    <Text style={[styles.retry, { color: colors.text }]}>Réessayer</Text>
+                  </Pressable>
+                </View>
+              ) : loading && categories.length === 0 ? (
+                <ActivityIndicator color={colors.text} />
+              ) : (
+                <>
+                  <MandatoryCard expenses={mandatoryExpenses} />
+                  <CategoriesCard
+                    categories={otherCategories}
+                    onManageExpenses={(category) => setDialogCategory(category.name)}
+                    onManageCategories={() => setManageCategoriesOpen(true)}
+                  />
+                </>
+              )}
             </View>
           </ScrollView>
         </View>
@@ -72,6 +99,15 @@ export default function Index() {
         title={dialogCategory ?? ""}
         blurTarget={blurTarget}
       />
+
+      <BinderDialog
+        visible={manageCategoriesOpen}
+        onClose={() => setManageCategoriesOpen(false)}
+        title="Gérer les catégories"
+        blurTarget={blurTarget}
+      >
+        <ManageCategories categories={categories} onChanged={reload} />
+      </BinderDialog>
     </View>
   );
 }
@@ -90,9 +126,24 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
   },
+  feedback: {
+    alignItems: "center",
+    gap: 12,
+  },
+  feedbackText: {
+    fontFamily: fonts.monoRegular,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  retry: {
+    fontFamily: fonts.monoSemiBold,
+    fontSize: 14,
+    textDecorationLine: "underline",
+  },
   body: {
     flex: 1,
     alignItems: "center",
+    gap: 24,
     paddingTop: 24,
   },
 });
