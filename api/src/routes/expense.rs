@@ -23,7 +23,7 @@ fn validate_label(label: &str) -> Result<String, AppError> {
 fn validate_amount(amount: i64) -> Result<(), AppError> {
     if amount <= 0 {
         return Err(AppError::Validation(
-            "Le montant saisi doit être supérieur à 0".to_string(),
+            "Le montant saisi doit être supérieur à 0.".to_string(),
         ));
     }
 
@@ -168,3 +168,7 @@ pub async fn delete_expense(
 
     Ok(StatusCode::NO_CONTENT)
 }
+
+#[cfg(test)]
+#[path = "tests/expense.test.rs"]
+mod tests;
