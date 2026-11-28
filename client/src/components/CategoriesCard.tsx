@@ -13,7 +13,7 @@ type CategoriesCardProps = {
   categories: CategoryRow[];
   color?: string;
   onManageExpenses?: (category: { id: number; name: string }) => void;
-  onAddCategory?: () => void;
+  onManageCategories?: () => void;
 };
 
 const noElement =
@@ -83,7 +83,7 @@ export function CategoriesCard({
   categories,
   color,
   onManageExpenses,
-  onAddCategory,
+  onManageCategories,
 }: CategoriesCardProps) {
   const scale = useScale();
   const colors = useColors();
@@ -96,8 +96,8 @@ export function CategoriesCard({
       <BinderCard
         title="Catégories"
         color={cardColor}
-        actionLabel="+ Ajouter une catégorie"
-        onAction={onAddCategory}
+        actionLabel="Gérer les catégories"
+        onAction={onManageCategories}
       >
         <View style={styles.empty}>
           <View style={styles.emptyRow}>
@@ -113,8 +113,8 @@ export function CategoriesCard({
     <BinderCard
       title="Catégories"
       color={cardColor}
-      actionLabel="+ Ajouter une catégorie"
-      onAction={onAddCategory}
+      actionLabel="Gérer les catégories"
+      onAction={onManageCategories}
     >
       <View style={styles.header}>
         <Text style={styles.count}>

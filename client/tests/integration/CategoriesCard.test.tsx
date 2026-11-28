@@ -76,16 +76,16 @@ describe("[integration] CategoriesCard + CategoryBar + amount utils", () => {
     expect(screen.getAllByText("0,00")).toHaveLength(2);
   });
 
-  test("shows the empty state with an add button when there is no category", async () => {
-    const onAddCategory = jest.fn();
+  test("shows the empty state with a manage button when there is no category", async () => {
+    const onManageCategories = jest.fn();
     const user = userEvent.setup();
-    await render(<CategoriesCard categories={[]} onAddCategory={onAddCategory} />);
+    await render(<CategoriesCard categories={[]} onManageCategories={onManageCategories} />);
 
     expect(screen.getByText("Aucune catégorie de saisie")).toBeOnTheScreen();
     expect(screen.queryByText("0 catégorie")).not.toBeOnTheScreen();
 
-    await user.press(screen.getByText("+ Ajouter une catégorie"));
+    await user.press(screen.getByText("Gérer les catégories"));
 
-    expect(onAddCategory).toHaveBeenCalledTimes(1);
+    expect(onManageCategories).toHaveBeenCalledTimes(1);
   });
 });

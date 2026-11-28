@@ -6,10 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { Header } from "@/components/Header";
+import { ManageCategories } from "@/components/ManageCategories";
+import { MandatoryCard } from "@/components/MandatoryCard";
 import { fonts, useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
 import { scaled, useScale } from "@/hooks/useScale";
 import { formatAmount, totalAmount } from "@/utils/amount";
+import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
 import { filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
 
@@ -19,10 +22,12 @@ export default function Index() {
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const [dialogCategory, setDialogCategory] = useState<string | null>(null);
-  const [addCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
   const { categories, loading, error, reload } = useCategories();
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
+  const mandatoryExpenses = findMandatoryCategory(periodCategories)?.expenses ?? [];
+  const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
 
   return (
     <View style={styles.root}>
@@ -74,11 +79,14 @@ export default function Index() {
               ) : loading && categories.length === 0 ? (
                 <ActivityIndicator color={colors.text} />
               ) : (
-                <CategoriesCard
-                  categories={periodCategories}
-                  onManageExpenses={(category) => setDialogCategory(category.name)}
-                  onAddCategory={() => setAddCategoryOpen(true)}
-                />
+                <>
+                  <MandatoryCard expenses={mandatoryExpenses} />
+                  <CategoriesCard
+                    categories={otherCategories}
+                    onManageExpenses={(category) => setDialogCategory(category.name)}
+                    onManageCategories={() => setManageCategoriesOpen(true)}
+                  />
+                </>
               )}
             </View>
           </ScrollView>
@@ -93,11 +101,13 @@ export default function Index() {
       />
 
       <BinderDialog
-        visible={addCategoryOpen}
-        onClose={() => setAddCategoryOpen(false)}
-        title="Ajouter une catégorie"
+        visible={manageCategoriesOpen}
+        onClose={() => setManageCategoriesOpen(false)}
+        title="Gérer les catégories"
         blurTarget={blurTarget}
-      />
+      >
+        <ManageCategories categories={categories} onChanged={reload} />
+      </BinderDialog>
     </View>
   );
 }
@@ -133,6 +143,7 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     alignItems: "center",
+    gap: 24,
     paddingTop: 24,
   },
 });

@@ -115,7 +115,7 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.queryByText("50,00")).not.toBeOnTheScreen();
   });
 
-  test("opens and closes the add category dialog from the add button", async () => {
+  test("opens and closes the manage categories dialog from the manage button", async () => {
     const user = userEvent.setup();
     mockUseCategories.mockReturnValue({
       categories: [],
@@ -126,14 +126,36 @@ describe("[integration] Index screen + useCategories", () => {
 
     await render(<Index />);
 
-    expect(screen.queryByText("Ajouter une catégorie", { exact: true })).not.toBeOnTheScreen();
+    expect(screen.getAllByText("Gérer les catégories")).toHaveLength(1);
 
-    await user.press(screen.getByText("+ Ajouter une catégorie"));
+    await user.press(screen.getByText("Gérer les catégories"));
 
-    expect(screen.getByText("Ajouter une catégorie", { exact: true })).toBeOnTheScreen();
+    expect(screen.getAllByText("Gérer les catégories")).toHaveLength(2);
 
     await user.press(screen.getByRole("button", { name: "Fermer" }));
 
-    expect(screen.queryByText("Ajouter une catégorie", { exact: true })).not.toBeOnTheScreen();
+    expect(screen.getAllByText("Gérer les catégories")).toHaveLength(1);
+  });
+
+  test("shows the mandatory category in its own card, apart from the categories", async () => {
+    mockUseCategories.mockReturnValue({
+      categories: [
+        {
+          id: 1,
+          name: "Obligatoire",
+          expenses: [{ id: 1, label: "Loyer", amount: 369, month: "2026-10-01T00:00:00Z" }],
+        },
+        ...categories,
+      ],
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    expect(screen.getByText("Total dépenses")).toBeOnTheScreen();
+    expect(screen.getByText("Loyer")).toBeOnTheScreen();
+    expect(screen.getByText("2 catégories")).toBeOnTheScreen();
   });
 });
