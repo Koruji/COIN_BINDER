@@ -96,6 +96,48 @@ Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à
 
 Les erreurs ont toutes la forme `{ "message": "..." }`. Le détail complet est dans [`openapi.yaml`](openapi.yaml).
 
+## Dépenses
+
+### Règles de l'API
+
+Une dépense est créée avec les champs suivants, tous obligatoires :
+
+```json
+{ "category_id": 1, "month": "2026-11", "label": "Courses", "amount": 8900 }
+```
+
+| Champ | Règle | Message d'erreur |
+|---|---|---|
+| `category_id` | Catégorie existante de l'utilisateur | `Catégorie inconnue` |
+| `month` | Format `YYYY-MM` | `Le mois doit être au format YYYY-MM` |
+| `label` | Non vide, les espaces au début et à la fin étant retirés | `Le libellé est obligatoire` |
+| `amount` | Entier en **centimes**, supérieur à 0 (`8900` = 89,00 €) | `Le montant saisi doit être supérieur à 0.` |
+
+Une règle non respectée renvoie une erreur `400` et aucune dépense n'est créée. À la modification, les règles du libellé, du montant et de la catégorie s'appliquent aussi. `category_id` y est facultatif, et le mois n'est pas modifiable.
+
+Les montants sont des entiers dans l'API comme dans la base, y compris le total d'une catégorie, qui cumule les dépenses de tous les mois. L'application calcule les totaux qu'elle affiche à partir des dépenses du mois sélectionné.
+
+### Dans l'application
+
+Le bouton **Gérer les dépenses** d'une catégorie ouvre le détail du mois affiché : nombre de dépenses, total et liste.
+
+- **Ajouter** : saisir un libellé et un montant. La dépense est enregistrée dans la catégorie, pour le mois affiché, et la liste est mise à jour.
+- **Supprimer** : l'icône corbeille demande une confirmation avant la suppression.
+- **Déplacer** : l'icône en forme de flèches est affichée, mais n'a pas encore d'action.
+
+Le montant se saisit avec une virgule ou un point, avec ou sans le symbole `€` : `89`, `89€` et `89,00` enregistrent tous 89,00 €. L'application refuse la saisie, sans appeler l'API, dans les cas suivants :
+
+| Saisie | Message |
+|---|---|
+| Libellé vide | `Le libellé est obligatoire` |
+| Montant vide, nul ou négatif | `Le montant saisi doit être supérieur à 0.` |
+| Plus de 2 chiffres après la virgule (`89,999`) | `Le montant ne doit pas avoir plus de 2 chiffres après la virgule.` |
+| Autre saisie non reconnue (`abc`, `1 000`) | `Le montant saisi n'est pas valide.` |
+
+Les erreurs renvoyées par l'API sont affichées sous le formulaire, ou dans la fenêtre de confirmation pour une suppression.
+
+Les icônes de cet écran viennent de [Bootstrap Icons](https://icons.getbootstrap.com) (paquet `bootstrap-icons`).
+
 ## Tests
 
 ```bash
