@@ -26,17 +26,17 @@ paths:
                 - id: 1
                   user_id: 1
                   label: Courses
-                  amount: 215.95
+                  amount: 21595
                   created_at: "2026-10-01T09:30:00Z"
                 - id: 2
                   user_id: 1
                   label: Dépenses Civic
-                  amount: 254.80
+                  amount: 25480
                   created_at: "2026-10-01T09:31:00Z"
                 - id: 3
                   user_id: 1
                   label: Abonnements
-                  amount: 39.46
+                  amount: 3946
                   created_at: "2026-10-01T09:32:00Z"
         '500':
           $ref: '#/components/responses/InternalError'
@@ -64,7 +64,7 @@ paths:
                 id: 3
                 user_id: 1
                 label: Abonnements
-                amount: 0.0
+                amount: 0
                 created_at: "2026-10-01T09:32:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
@@ -91,7 +91,7 @@ paths:
                 id: 1
                 user_id: 1
                 label: Courses
-                amount: 215.95
+                amount: 21595
                 created_at: "2026-10-01T09:30:00Z"
         '404':
           $ref: '#/components/responses/NotFound'
@@ -123,7 +123,7 @@ paths:
                 id: 2
                 user_id: 1
                 label: Dépenses Civic
-                amount: 254.80
+                amount: 25480
                 created_at: "2026-10-01T09:31:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
@@ -407,8 +407,10 @@ components:
         label:
           type: string
         amount:
-          type: number
-          format: double
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total of the category's expenses in cents.
         created_at:
           type: string
           format: date-time
