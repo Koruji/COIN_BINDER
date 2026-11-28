@@ -6,6 +6,7 @@
     "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/ui": "~58.0.27",
+    "bootstrap-icons": "1.13.2",
     "expo": "~58.0.23",
     "expo-blur": "~58.0.5",
     "expo-constants": "~58.0.14",
