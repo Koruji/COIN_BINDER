@@ -1,15 +1,16 @@
 import { CategoryRow } from "@/types/categories";
-import { categoryAmount, categoryRatio, clamp, formatAmount, totalAmount } from "../amount";
+import { categoryAmount, categoryRatio, clamp, formatAmount, parseAmount, totalAmount } from "../amount";
 
 describe("Amount", () => {
     test.each([
-        [1040.61, "1040,61"],
-        [100, "100,00"],
-        [254.8, "254,80"],
+        [104061, "1040,61"],
+        [10000, "100,00"],
+        [25480, "254,80"],
+        [5, "0,05"],
         [0, "0,00"],
-        [-5.5, "-5,50"]
+        [-550, "-5,50"]
     ])
-    ("convert %d to %s", (input, expected) => {
+    ("convert %i to %s", (input, expected) => {
         const result = formatAmount(input);
         expect(result).toEqual(expected);
     });
@@ -34,8 +35,31 @@ describe("categoryAmount", () => {
         expect(categoryAmount(makeRow(10, 20, 30))).toBe(60);
     });
 
-    test("handles decimals", () => {
-        expect(categoryAmount(makeRow(68.94, 88.94, 88.94))).toBeCloseTo(246.82);
+    test("sums amounts in amount exactly", () => {
+        expect(categoryAmount(makeRow(6894, 8894, 8894))).toBe(24682);
+    });
+});
+
+describe("parseAmount", () => {
+    test.each([
+        ["89", 8900],
+        ["89€", 8900],
+        ["89,5", 8950],
+        ["89.05", 8905],
+        ["1,15", 115],
+        [" 13,49 € ", 1349],
+    ])("reads %j as %i amount", (input, amount) => {
+        expect(parseAmount(input)).toEqual({ amount, error: null });
+    });
+
+    test.each([
+        ["", "Le montant saisi doit être supérieur à 0."],
+        ["0,00", "Le montant saisi doit être supérieur à 0."],
+        ["-5", "Le montant saisi doit être supérieur à 0."],
+        ["89,999", "Le montant ne doit pas avoir plus de 2 chiffres après la virgule."],
+        ["abc", "Le montant saisi n'est pas valide."],
+    ])("rejects %j", (input, error) => {
+        expect(parseAmount(input)).toEqual({ amount: null, error });
     });
 });
 
