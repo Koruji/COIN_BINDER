@@ -1,5 +1,22 @@
 import { CategoryRow } from "@/types/categories";
-import { findMandatoryCategory, formatExpenseCount, isMandatoryCategory } from "../categories";
+import {
+  findMandatoryCategory,
+  formatExpenseCount,
+  isMandatoryCategory,
+  validateCategoryLabel,
+} from "../categories";
+
+describe("validateCategoryLabel", () => {
+  test.each([
+    ["", "Le nom de la catégorie est obligatoire"],
+    ["   ", "Le nom de la catégorie est obligatoire"],
+    ["a".repeat(31), "Le nom de la catégorie ne doit pas dépasser 30 caractères"],
+    ["é".repeat(30), null],
+    [`  ${"a".repeat(30)}  `, null],
+  ])("%j -> %s", (label, expected) => {
+    expect(validateCategoryLabel(label)).toBe(expected);
+  });
+});
 
 describe("isMandatoryCategory", () => {
   test.each([

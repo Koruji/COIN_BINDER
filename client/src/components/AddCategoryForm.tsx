@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { createCategory } from "@/api/categories";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
+import { validateCategoryLabel } from "@/utils/categories";
 
 type AddCategoryFormProps = {
   onCreated: () => void;
@@ -71,10 +72,19 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
   const [label, setLabel] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSubmit = label.trim().length > 0 && !submitting;
+
+  function changeLabel(value: string) {
+    setLabel(value);
+    setError(null);
+  }
 
   async function submit() {
-    if (!canSubmit) return;
+    if (submitting) return;
+    const invalid = validateCategoryLabel(label);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     if (reservedLabel && label.trim().toLowerCase() === reservedLabel.toLowerCase()) {
       setError(`Le nom « ${reservedLabel} » est réservé`);
       return;
@@ -99,7 +109,7 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
         accessibilityLabel="Nom de la catégorie"
         style={styles.input}
         value={label}
-        onChangeText={setLabel}
+        onChangeText={changeLabel}
         placeholder="Ex : Abonnements"
         placeholderTextColor={colors.secondaryText}
         returnKeyType="done"
@@ -109,10 +119,10 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: !canSubmit }}
-        disabled={!canSubmit}
+        accessibilityState={{ disabled: submitting }}
+        disabled={submitting}
         onPress={submit}
-        style={[styles.submit, !canSubmit && styles.submitDisabled]}
+        style={[styles.submit, submitting && styles.submitDisabled]}
       >
         {submitting ? (
           <ActivityIndicator color={colors.onColor} />

@@ -12,14 +12,28 @@ describe("[integration] AddCategoryForm", () => {
     mockCreateCategory.mockReset();
   });
 
-  test("disables the submit button while the name is blank", async () => {
+  test.each([
+    ["   ", "Le nom de la catégorie est obligatoire"],
+    ["a".repeat(31), "Le nom de la catégorie ne doit pas dépasser 30 caractères"],
+  ])("shows an error and creates nothing for %j", async (label, message) => {
     const user = userEvent.setup();
     await render(<AddCategoryForm onCreated={jest.fn()} />);
 
-    await user.type(screen.getByLabelText("Nom de la catégorie"), "   ");
+    await user.type(screen.getByLabelText("Nom de la catégorie"), label);
     await user.press(screen.getByRole("button", { name: "Ajouter" }));
 
+    expect(screen.getByText(message)).toBeOnTheScreen();
     expect(mockCreateCategory).not.toHaveBeenCalled();
+  });
+
+  test("clears the error when the name changes", async () => {
+    const user = userEvent.setup();
+    await render(<AddCategoryForm onCreated={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "L");
+
+    expect(screen.queryByText("Le nom de la catégorie est obligatoire")).not.toBeOnTheScreen();
   });
 
   test("creates the category with the trimmed label then calls onCreated", async () => {

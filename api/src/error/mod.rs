@@ -13,10 +13,10 @@ pub enum AppError {
     #[error("non autorisé")]
     Unauthorized,
 
-    #[error("conflit : {0}")]
+    #[error("{0}")]
     Conflict(String),
 
-    #[error("validation : {0}")]
+    #[error("{0}")]
     Validation(String),
 
     #[error("erreur base de données : {0}")]
