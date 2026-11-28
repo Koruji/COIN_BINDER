@@ -1,8 +1,17 @@
 import { CategoryRow } from "@/types/categories";
 
-type Period = {
+export type Period = {
     year: number,
     month: number
+}
+
+const MONTH_NAMES = [
+    "JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN",
+    "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE",
+];
+
+export function formatPeriod(period: Period): string {
+    return `${MONTH_NAMES[period.month]} ${period.year}`;
 }
 
 export function toIsoMonth(period: Period): string {

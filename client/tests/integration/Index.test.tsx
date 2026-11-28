@@ -115,6 +115,30 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.queryByText("50,00")).not.toBeOnTheScreen();
   });
 
+  test("opens the expenses of the pressed category in the dialog", async () => {
+    const user = userEvent.setup();
+    mockUseCategories.mockReturnValue({
+      categories,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    await user.press(screen.getByRole("button", { name: "Afficher les dépenses de Courses" }));
+    await user.press(screen.getAllByText("Gérer les dépenses")[0]);
+
+    expect(screen.getByText("OCTOBRE 2026")).toBeOnTheScreen();
+    expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Supprimer Carrefour" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Supprimer Netflix" })).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Fermer" }));
+
+    expect(screen.queryByText("OCTOBRE 2026")).not.toBeOnTheScreen();
+  });
+
   test("opens and closes the manage categories dialog from the manage button", async () => {
     const user = userEvent.setup();
     mockUseCategories.mockReturnValue({

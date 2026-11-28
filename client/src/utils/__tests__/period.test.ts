@@ -1,5 +1,15 @@
 import { CategoryRow } from "@/types/categories";
-import { filterByPeriod, isInPeriod, toIsoMonth } from "../period";
+import { filterByPeriod, formatPeriod, isInPeriod, toIsoMonth } from "../period";
+
+describe("formatPeriod", () => {
+    test.each([
+        [{ month: 0, year: 2026 }, "JANVIER 2026"],
+        [{ month: 10, year: 2026 }, "NOVEMBRE 2026"],
+        [{ month: 11, year: 2027 }, "DÉCEMBRE 2027"],
+    ])("%o -> %s", (period, expected) => {
+        expect(formatPeriod(period)).toBe(expected);
+    });
+});
 
 describe("toIsoMonth", () => {
     test.each([
