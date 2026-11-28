@@ -94,8 +94,8 @@ describe("[integration] Index screen + useCategories", () => {
           id: 1,
           name: "Courses",
           expenses: [
-            { id: 1, label: "Carrefour", amount: 50, month: "2026-10" },
-            { id: 2, label: "Lidl", amount: 30, month: "2026-11" },
+            { id: 1, label: "Carrefour", amount: 5000, month: "2026-10" },
+            { id: 2, label: "Lidl", amount: 3000, month: "2026-11" },
           ],
         },
       ],
@@ -143,7 +143,7 @@ describe("[integration] Index screen + useCategories", () => {
         {
           id: 1,
           name: "Obligatoire",
-          expenses: [{ id: 1, label: "Loyer", amount: 369, month: "2026-10" }],
+          expenses: [{ id: 1, label: "Loyer", amount: 36900, month: "2026-10" }],
         },
         ...categories,
       ],
