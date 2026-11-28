@@ -25,7 +25,7 @@ const makeExpense = (id: number, categoryId: number, amount: number): Expense =>
   label: `Expense ${id}`,
   user_id: 1,
   category_id: categoryId,
-  month: "2026-10-01T00:00:00Z",
+  month: "2026-10",
   amount,
   created_at: "2026-10-02T00:00:00Z",
 });
@@ -60,7 +60,7 @@ describe("useCategories", () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.categories).toEqual([
-      { id: 1, name: "Courses", expenses: [{ id: 10, label: "Expense 10", amount: 54.3, month: "2026-10-01T00:00:00Z" }] },
+      { id: 1, name: "Courses", expenses: [{ id: 10, label: "Expense 10", amount: 54.3, month: "2026-10" }] },
       { id: 2, name: "Abonnements", expenses: [] },
     ]);
   });

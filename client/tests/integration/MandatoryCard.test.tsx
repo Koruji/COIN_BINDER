@@ -4,8 +4,8 @@ import { MandatoryCard } from "@/components/MandatoryCard";
 import { ExpenseRow } from "@/types/expenses";
 
 const expenses: ExpenseRow[] = [
-  { id: 1, label: "Loyer", amount: 369, month: "2026-10-01T00:00:00Z" },
-  { id: 2, label: "Assurance voiture", amount: 88.94, month: "2026-10-01T00:00:00Z" },
+  { id: 1, label: "Loyer", amount: 36900, month: "2026-10" },
+  { id: 2, label: "Assurance voiture", amount: 8894, month: "2026-10" },
 ];
 
 describe("[integration] MandatoryCard", () => {

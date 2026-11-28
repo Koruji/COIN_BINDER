@@ -26,17 +26,17 @@ paths:
                 - id: 1
                   user_id: 1
                   label: Courses
-                  amount: 215.95
+                  amount: 21595
                   created_at: "2026-10-01T09:30:00Z"
                 - id: 2
                   user_id: 1
                   label: Dépenses Civic
-                  amount: 254.80
+                  amount: 25480
                   created_at: "2026-10-01T09:31:00Z"
                 - id: 3
                   user_id: 1
                   label: Abonnements
-                  amount: 39.46
+                  amount: 3946
                   created_at: "2026-10-01T09:32:00Z"
         '500':
           $ref: '#/components/responses/InternalError'
@@ -64,7 +64,7 @@ paths:
                 id: 3
                 user_id: 1
                 label: Abonnements
-                amount: 0.0
+                amount: 0
                 created_at: "2026-10-01T09:32:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
@@ -91,7 +91,7 @@ paths:
                 id: 1
                 user_id: 1
                 label: Courses
-                amount: 215.95
+                amount: 21595
                 created_at: "2026-10-01T09:30:00Z"
         '404':
           $ref: '#/components/responses/NotFound'
@@ -123,7 +123,7 @@ paths:
                 id: 2
                 user_id: 1
                 label: Dépenses Civic
-                amount: 254.80
+                amount: 25480
                 created_at: "2026-10-01T09:31:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
@@ -172,29 +172,29 @@ paths:
                       label: Carrefour
                       user_id: 1
                       category_id: 1
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 54.30
+                      month: "2026-10"
+                      amount: 5430
                       created_at: "2026-10-02T18:12:00Z"
                     - id: 2
                       label: Leclerc
                       user_id: 1
                       category_id: 1
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 87.15
+                      month: "2026-10"
+                      amount: 8715
                       created_at: "2026-10-09T10:20:00Z"
                     - id: 3
                       label: Lidl
                       user_id: 1
                       category_id: 1
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 32.60
+                      month: "2026-10"
+                      amount: 3260
                       created_at: "2026-10-16T17:45:00Z"
                     - id: 4
                       label: Intermarché
                       user_id: 1
                       category_id: 1
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 41.90
+                      month: "2026-10"
+                      amount: 4190
                       created_at: "2026-10-23T12:10:00Z"
                 civic:
                   summary: Dépenses de la catégorie Dépenses Civic
@@ -203,29 +203,29 @@ paths:
                       label: Plein essence TotalEnergies
                       user_id: 1
                       category_id: 2
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 62.40
+                      month: "2026-10"
+                      amount: 6240
                       created_at: "2026-10-03T07:45:00Z"
                     - id: 6
                       label: Vidange + filtre à huile
                       user_id: 1
                       category_id: 2
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 89.90
+                      month: "2026-10"
+                      amount: 8990
                       created_at: "2026-10-12T14:30:00Z"
                     - id: 7
                       label: Plaquettes de frein avant
                       user_id: 1
                       category_id: 2
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 74.50
+                      month: "2026-10"
+                      amount: 7450
                       created_at: "2026-10-15T16:00:00Z"
                     - id: 8
                       label: Bougies d'allumage NGK
                       user_id: 1
                       category_id: 2
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 28.00
+                      month: "2026-10"
+                      amount: 2800
                       created_at: "2026-10-19T11:15:00Z"
                 abonnements:
                   summary: Dépenses de la catégorie Abonnements
@@ -234,29 +234,29 @@ paths:
                       label: Netflix
                       user_id: 1
                       category_id: 3
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 13.49
+                      month: "2026-10"
+                      amount: 1349
                       created_at: "2026-10-05T07:00:00Z"
                     - id: 10
                       label: Crunchyroll
                       user_id: 1
                       category_id: 3
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 7.99
+                      month: "2026-10"
+                      amount: 799
                       created_at: "2026-10-08T07:00:00Z"
                     - id: 11
                       label: Spotify
                       user_id: 1
                       category_id: 3
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 10.99
+                      month: "2026-10"
+                      amount: 1099
                       created_at: "2026-10-12T07:00:00Z"
                     - id: 12
                       label: Amazon Prime
                       user_id: 1
                       category_id: 3
-                      month: "2026-10-01T00:00:00Z"
-                      amount: 6.99
+                      month: "2026-10"
+                      amount: 699
                       created_at: "2026-10-15T07:00:00Z"
         '404':
           $ref: '#/components/responses/NotFound'
@@ -277,8 +277,8 @@ paths:
             example:
               label: Netflix
               category_id: 3
-              month: "2026-10-01T00:00:00Z"
-              amount: 13.49
+              month: "2026-10"
+              amount: 1349
       responses:
         '201':
           description: Expense created successfully
@@ -291,11 +291,11 @@ paths:
                 label: Netflix
                 user_id: 1
                 category_id: 3
-                month: "2026-10-01T00:00:00Z"
-                amount: 13.49
+                month: "2026-10"
+                amount: 1349
                 created_at: "2026-10-05T07:00:00Z"
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/InvalidExpense'
         '500':
           $ref: '#/components/responses/InternalError'
   /categories/expenses/{expenseId}:
@@ -318,8 +318,8 @@ paths:
                 label: Carrefour
                 user_id: 1
                 category_id: 1
-                month: "2026-10-01T00:00:00Z"
-                amount: 54.30
+                month: "2026-10"
+                amount: 5430
                 created_at: "2026-10-02T18:12:00Z"
         '404':
           $ref: '#/components/responses/NotFound'
@@ -341,7 +341,7 @@ paths:
             example:
               label: Plein essence TotalEnergies
               category_id: 2
-              amount: 64.10
+              amount: 6410
       responses:
         '200':
           description: Expense updated successfully
@@ -354,11 +354,11 @@ paths:
                 label: Plein essence TotalEnergies
                 user_id: 1
                 category_id: 2
-                month: "2026-10-01T00:00:00Z"
-                amount: 64.10
+                month: "2026-10"
+                amount: 6410
                 created_at: "2026-10-03T07:45:00Z"
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/InvalidExpense'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -407,8 +407,10 @@ components:
         label:
           type: string
         amount:
-          type: number
-          format: double
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total of the category's expenses in cents.
         created_at:
           type: string
           format: date-time
@@ -435,13 +437,13 @@ components:
           $ref: '#/components/schemas/CategoryLabel'
     Expense:
       type: object
-      required: [id, label, user_id, month, amount, created_at]
+      required: [id, label, user_id, category_id, month, amount, created_at]
       properties:
         id:
           type: integer
           format: int64
         label:
-          type: string
+          $ref: '#/components/schemas/ExpenseLabel'
         user_id:
           type: integer
           format: int64
@@ -449,11 +451,9 @@ components:
           type: integer
           format: int64
         month:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/Month'
         amount:
-          type: number
-          format: double
+          $ref: '#/components/schemas/ExpenseAmount'
         created_at:
           type: string
           format: date-time
@@ -462,29 +462,43 @@ components:
       required: [label, category_id, month, amount]
       properties:
         label:
-          type: string
+          $ref: '#/components/schemas/ExpenseLabel'
         category_id:
           type: integer
           format: int64
         month:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/Month'
         amount:
-          type: number
-          format: double
+          $ref: '#/components/schemas/ExpenseAmount'
     UpdateExpense:
       type: object
       required: [label, amount]
       description: Update an existing expense (possibly changing its category)
       properties:
         label:
-          type: string
+          $ref: '#/components/schemas/ExpenseLabel'
         category_id:
           type: integer
           format: int64
         amount:
-          type: number
-          format: double
+          $ref: '#/components/schemas/ExpenseAmount'
+    ExpenseLabel:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      description: Expense's label, not empty
+    ExpenseAmount:
+      type: integer
+      format: int64
+      minimum: 1
+      description: >-
+        Amount format in cents (8900 == 89,00€) 
+        don't use float to avoid differences in results
+    Month:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      description: "month format : YYYY-MM"
+      example: "2026-10"
     Error:
       type: object
       required: [message]
@@ -515,6 +529,25 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             message: Une catégorie porte déjà ce nom
+    InvalidExpense:
+      description: Invalid expense or unknown category
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            emptyLabel:
+              summary: Empty label
+              value:
+                message: Le libellé est obligatoire
+            invalidAmount:
+              summary: Invalid amount
+              value:
+                message: Le montant saisi doit être supérieur à 0.
+            unknownCategory:
+              summary: Unknown category
+              value:
+                message: Catégorie inconnue
     BadRequest:
       description: Invalid request
       content:

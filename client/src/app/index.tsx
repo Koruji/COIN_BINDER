@@ -7,6 +7,7 @@ import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { Header } from "@/components/Header";
 import { ManageCategories } from "@/components/ManageCategories";
+import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
 import { fonts, useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
@@ -21,11 +22,12 @@ export default function Index() {
   const scale = useScale();
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
-  const [dialogCategory, setDialogCategory] = useState<string | null>(null);
+  const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
   const { categories, loading, error, reload } = useCategories();
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
+  const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
   const mandatoryExpenses = findMandatoryCategory(periodCategories)?.expenses ?? [];
   const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
 
@@ -83,7 +85,7 @@ export default function Index() {
                   <MandatoryCard expenses={mandatoryExpenses} />
                   <CategoriesCard
                     categories={otherCategories}
-                    onManageExpenses={(category) => setDialogCategory(category.name)}
+                    onManageExpenses={(category) => setDialogCategoryId(category.id)}
                     onManageCategories={() => setManageCategoriesOpen(true)}
                   />
                 </>
@@ -94,11 +96,15 @@ export default function Index() {
       </BlurTargetView>
 
       <BinderDialog
-        visible={dialogCategory !== null}
-        onClose={() => setDialogCategory(null)}
-        title={dialogCategory ?? ""}
+        visible={dialogCategory !== undefined}
+        onClose={() => setDialogCategoryId(null)}
+        title={dialogCategory?.name ?? ""}
         blurTarget={blurTarget}
-      />
+      >
+        {dialogCategory ? (
+          <ManageExpenses category={dialogCategory} period={period} onChanged={reload} />
+        ) : null}
+      </BinderDialog>
 
       <BinderDialog
         visible={manageCategoriesOpen}

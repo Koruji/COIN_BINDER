@@ -5,7 +5,7 @@ pub struct Expense {
     pub category_id: i64,
     pub month: String,
     pub label: String,
-    pub amount: f64,
+    pub amount: i64,
     pub created_at: String,
 }
 
@@ -14,12 +14,12 @@ pub struct NewExpenseForCategory {
     pub category_id: i64,
     pub month: String,
     pub label: String,
-    pub amount: f64,
+    pub amount: i64,
 }
 
 #[derive(serde::Deserialize)]
 pub struct UpdateExpense {
     pub label: String,
     pub category_id: Option<i64>,
-    pub amount: f64,
+    pub amount: i64,
 }

@@ -3,7 +3,7 @@ pub struct Category {
     pub id: i64,
     pub user_id: i64,
     pub label: String,
-    pub amount: f64,
+    pub amount: i64,
     pub created_at: String,
 }
 

@@ -16,11 +16,11 @@ const categories: CategoryRow[] = [
     id: 1,
     name: "Courses",
     expenses: [
-      { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10-01T00:00:00Z" },
-      { id: 2, label: "Lidl", amount: 32.6, month: "2026-10-01T00:00:00Z" },
+      { id: 1, label: "Carrefour", amount: 5430, month: "2026-10" },
+      { id: 2, label: "Lidl", amount: 3260, month: "2026-10" },
     ],
   },
-  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-10-01T00:00:00Z" }] },
+  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 1349, month: "2026-10" }] },
 ];
 
 describe("[integration] Index screen + useCategories", () => {
@@ -94,8 +94,8 @@ describe("[integration] Index screen + useCategories", () => {
           id: 1,
           name: "Courses",
           expenses: [
-            { id: 1, label: "Carrefour", amount: 50, month: "2026-10-01T00:00:00Z" },
-            { id: 2, label: "Lidl", amount: 30, month: "2026-11-01T00:00:00Z" },
+            { id: 1, label: "Carrefour", amount: 5000, month: "2026-10" },
+            { id: 2, label: "Lidl", amount: 3000, month: "2026-11" },
           ],
         },
       ],
@@ -113,6 +113,30 @@ describe("[integration] Index screen + useCategories", () => {
 
     expect(screen.getAllByText("30,00").length).toBeGreaterThan(0);
     expect(screen.queryByText("50,00")).not.toBeOnTheScreen();
+  });
+
+  test("opens the expenses of the pressed category in the dialog", async () => {
+    const user = userEvent.setup();
+    mockUseCategories.mockReturnValue({
+      categories,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    await user.press(screen.getByRole("button", { name: "Afficher les dépenses de Courses" }));
+    await user.press(screen.getAllByText("Gérer les dépenses")[0]);
+
+    expect(screen.getByText("OCTOBRE 2026")).toBeOnTheScreen();
+    expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Supprimer Carrefour" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Supprimer Netflix" })).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Fermer" }));
+
+    expect(screen.queryByText("OCTOBRE 2026")).not.toBeOnTheScreen();
   });
 
   test("opens and closes the manage categories dialog from the manage button", async () => {
@@ -143,7 +167,7 @@ describe("[integration] Index screen + useCategories", () => {
         {
           id: 1,
           name: "Obligatoire",
-          expenses: [{ id: 1, label: "Loyer", amount: 369, month: "2026-10-01T00:00:00Z" }],
+          expenses: [{ id: 1, label: "Loyer", amount: 36900, month: "2026-10" }],
         },
         ...categories,
       ],

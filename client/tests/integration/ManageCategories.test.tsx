@@ -18,8 +18,8 @@ const categories: CategoryRow[] = [
     id: 2,
     name: "Loisirs",
     expenses: [
-      { id: 10, label: "Cinéma", amount: 12, month: "2026-10-01T00:00:00Z" },
-      { id: 11, label: "Concert", amount: 40, month: "2026-11-01T00:00:00Z" },
+      { id: 10, label: "Cinéma", amount: 1200, month: "2026-10" },
+      { id: 11, label: "Concert", amount: 4000, month: "2026-11" },
     ],
   },
   { id: 3, name: "Vide", expenses: [] },
@@ -78,8 +78,8 @@ describe("[integration] ManageCategories", () => {
     await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
 
     expect(mockCreateCategory).not.toHaveBeenCalled();
-    expect(mockUpdateExpense).toHaveBeenCalledWith(10, { label: "Cinéma", amount: 12, category_id: 1 });
-    expect(mockUpdateExpense).toHaveBeenCalledWith(11, { label: "Concert", amount: 40, category_id: 1 });
+    expect(mockUpdateExpense).toHaveBeenCalledWith(10, { label: "Cinéma", amount: 1200, category_id: 1 });
+    expect(mockUpdateExpense).toHaveBeenCalledWith(11, { label: "Concert", amount: 4000, category_id: 1 });
     expect(mockDeleteCategory).toHaveBeenCalledWith(2);
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
