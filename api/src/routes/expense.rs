@@ -30,7 +30,7 @@ fn validate_amount(amount: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-fn validate_month(month: &str) -> Result<(), AppError> {
+pub(super) fn validate_month(month: &str) -> Result<(), AppError> {
     let valid = matches!(
         month.split_once('-'),
         Some((year, number))

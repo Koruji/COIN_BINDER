@@ -7,6 +7,16 @@ pub struct Category {
     pub created_at: String,
 }
 
+#[derive(serde::Serialize)]
+pub struct MonthlyCategory {
+    pub id: i64,
+    pub user_id: i64,
+    pub label: String,
+    pub amount: i64,
+    pub ratio: f64,
+    pub created_at: String,
+}
+
 #[derive(serde::Deserialize)]
 pub struct NewCategory {
     pub label: String,

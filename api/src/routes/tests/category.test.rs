@@ -1,6 +1,8 @@
 use super::*;
 use crate::auth::MOCK_USER_ID;
 use crate::db::create_pool;
+use crate::models::expense::NewExpenseForCategory;
+use crate::routes::expense::create_category_expense;
 
 async fn state() -> AppState {
     AppState {
@@ -32,12 +34,36 @@ async fn rename(state: &AppState, id: i64, label: &str) -> Result<Category, AppE
         .map(|Json(category)| category)
 }
 
+async fn list(state: &AppState, month: &str) -> Result<Vec<MonthlyCategory>, AppError> {
+    let query = MonthQuery {
+        month: Some(month.to_string()),
+    };
+    list_category(State(state.clone()), user(), Query(query))
+        .await
+        .map(|Json(categories)| categories)
+}
+
 async fn labels(state: &AppState) -> Vec<String> {
-    let Json(categories) = list_category(State(state.clone()), user()).await.unwrap();
-    categories
+    list(state, "2026-11")
+        .await
+        .unwrap()
         .into_iter()
         .map(|category| category.label)
         .collect()
+}
+
+async fn spend(state: &AppState, category_id: i64, amount: i64, month: &str) {
+    let payload = NewExpenseForCategory {
+        category_id,
+        month: month.to_string(),
+        label: "Test".to_string(),
+        amount,
+    };
+    let (status, _) = create_category_expense(State(state.clone()), user(), AppJson(payload))
+        .await
+        .unwrap();
+
+    assert_eq!(status, StatusCode::CREATED);
 }
 
 #[tokio::test]
@@ -92,4 +118,38 @@ async fn applies_the_label_rules_when_renaming() {
     assert!(matches!(duplicate, Err(AppError::Conflict(_))));
     assert!(matches!(blank, Err(AppError::Validation(_))));
     assert_eq!(same.label, "LOISIRS");
+}
+
+#[tokio::test]
+async fn computes_amounts_and_ratios_for_the_month() {
+    let state = state().await;
+    let mandatory = create(&state, "Obligatoire").await.unwrap();
+    let food = create(&state, "Courses").await.unwrap();
+    let hobbies = create(&state, "Loisirs").await.unwrap();
+    create(&state, "Vide").await.unwrap();
+
+    spend(&state, mandatory.id, 500, "2026-11").await;
+    spend(&state, food.id, 300, "2026-11").await;
+    spend(&state, hobbies.id, 100, "2026-11").await;
+    spend(&state, food.id, 999, "2026-10").await;
+
+    let result: Vec<(i64, f64)> = list(&state, "2026-11")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|category| (category.amount, category.ratio))
+        .collect();
+
+    assert_eq!(result, vec![(500, 0.0), (300, 0.75), (100, 0.25), (0, 0.0)]);
+}
+
+#[tokio::test]
+async fn rejects_a_missing_or_invalid_month() {
+    let state = state().await;
+
+    for month in [None, Some("2026-13".to_string())] {
+        let query = Query(MonthQuery { month });
+        let result = list_category(State(state.clone()), user(), query).await;
+        assert!(matches!(result, Err(AppError::Validation(_))));
+    }
 }
