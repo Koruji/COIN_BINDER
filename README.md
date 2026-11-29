@@ -120,3 +120,7 @@ npm run test:coverage # couverture
 ```
 
 La CI ([`.github/workflows`](.github/workflows)) exécute ces vérifications sur chaque pull request.
+
+## Licence
+
+© 2026 COTTIN Jade. Tous droits réservés. Voir [`LICENSE`](LICENSE).
