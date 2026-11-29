@@ -1,4 +1,3 @@
-import { CategoryRow } from "@/types/categories";
 export type ParsedAmount = { amount: number; error: null } | { amount: null; error: string };
 
 const NOT_POSITIVE = "Le montant saisi doit être supérieur à 0.";
@@ -29,18 +28,6 @@ export function parseAmount(input: string): ParsedAmount {
   if (amount === 0) return { amount: null, error: NOT_POSITIVE };
 
   return { amount, error: null };
-}
-
-export function categoryAmount(row: CategoryRow): number {
-    return row.expenses.reduce((sum, expense) => sum + expense.amount, 0);
-}
-
-export function totalAmount(rows: CategoryRow[]): number {
-    return rows.reduce((sum, row) => sum + categoryAmount(row), 0);
-}
-
-export function categoryRatio(row: CategoryRow, total: number): number{
-    return total > 0 ? categoryAmount(row) / total : 0;
 }
 
 export function clamp(value: number, min: number, max: number): number {

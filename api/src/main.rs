@@ -47,6 +47,7 @@ async fn main() {
                 .put(routes::expense::modify_expense)
                 .delete(routes::expense::delete_expense),
         )
+        .route("/summary", get(routes::summary::get_summary))
         .layer(CorsLayer::permissive())
         .with_state(app_state);
 

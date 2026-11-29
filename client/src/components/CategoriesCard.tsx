@@ -7,10 +7,11 @@ import { BinderCard } from "@/components/BinderCard";
 import { DEFAULT_SCHEME, fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
-import { categoryAmount, formatAmount, totalAmount, categoryRatio } from "@/utils/amount";
+import { formatAmount } from "@/utils/amount";
 
 type CategoriesCardProps = {
   categories: CategoryRow[];
+  total: number;
   color?: string;
   onManageExpenses?: (category: { id: number; name: string }) => void;
   onManageCategories?: () => void;
@@ -81,6 +82,7 @@ function createStyles(scale: number, colors: Palette) {
 
 export function CategoriesCard({
   categories,
+  total,
   color,
   onManageExpenses,
   onManageCategories,
@@ -89,7 +91,6 @@ export function CategoriesCard({
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const cardColor = color ?? colors.categories;
-  const total = totalAmount(categories);
 
   if (categories.length === 0) {
     return (
@@ -127,8 +128,8 @@ export function CategoriesCard({
           <CategoryBar
             key={category.id}
             name={category.name}
-            amount={formatAmount(categoryAmount(category))}
-            ratio={categoryRatio(category, total)}
+            amount={formatAmount(category.amount)}
+            ratio={category.ratio}
             expenses={category.expenses}
             onManageExpenses={() => onManageExpenses?.({ id: category.id, name: category.name })}
             color={cardColor}

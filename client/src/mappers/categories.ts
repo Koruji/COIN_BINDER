@@ -1,11 +1,13 @@
-import { Category, CategoryRow } from "@/types/categories";
+import { CategoryRow, MonthlyCategory } from "@/types/categories";
 import { Expense } from "@/types/expenses";
 import { toExpenseRow } from "./expenses";
 
-export function toCategoryRow(category: Category, expenses: Expense[] = []): CategoryRow {
+export function toCategoryRow(category: MonthlyCategory, expenses: Expense[] = []): CategoryRow {
     return {
         id: category.id,
         name: category.label,
+        amount: category.amount,
+        ratio: category.ratio,
         expenses: expenses.map(toExpenseRow),
     };
 }

@@ -2,13 +2,30 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getCategories } from "@/api/categories";
 import { getExpensesByCategory } from "@/api/expenses";
+import { getSummary } from "@/api/summary";
 import { toCategoryRow } from "@/mappers/categories";
 import { CategoryRow } from "@/types/categories";
+import { MonthSummary } from "@/types/summary";
+import { Period, toIsoMonth } from "@/utils/period";
 
-export function useCategories() {
-  const [categories, setCategories] = useState<CategoryRow[]>([]);
+type MonthData = {
+  month: string;
+  categories: CategoryRow[];
+  summary: MonthSummary;
+};
+
+type Failure = {
+  month: string;
+  message: string;
+};
+
+const NO_CATEGORIES: CategoryRow[] = [];
+
+export function useCategories(period: Period) {
+  const month = toIsoMonth(period);
+  const [data, setData] = useState<MonthData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
@@ -16,20 +33,23 @@ export function useCategories() {
 
     async function load() {
       try {
-        const apiCategories = await getCategories();
-        const rows = await Promise.all(
+        const [apiCategories, summary] = await Promise.all([
+          getCategories(month),
+          getSummary(month),
+        ]);
+        const categories = await Promise.all(
           apiCategories.map(async (category) =>
             toCategoryRow(category, await getExpensesByCategory(category.id)),
           ),
         );
 
         if (!cancelled) {
-          setCategories(rows);
-          setError(null);
+          setData({ month, categories, summary });
+          setFailure(null);
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Unknown error");
+          setFailure({ month, message: e instanceof Error ? e.message : "Unknown error" });
         }
       } finally {
         if (!cancelled) {
@@ -43,13 +63,22 @@ export function useCategories() {
     return () => {
       cancelled = true;
     };
-  }, [reloadCount]);
+  }, [month, reloadCount]);
 
   const reload = useCallback(() => {
     setLoading(true);
-    setError(null);
+    setFailure(null);
     setReloadCount((count) => count + 1);
   }, []);
 
-  return { categories, loading, error, reload };
+  const current = data?.month === month ? data : null;
+  const error = failure?.month === month ? failure.message : null;
+
+  return {
+    categories: current?.categories ?? NO_CATEGORIES,
+    summary: current?.summary ?? null,
+    loading: error === null && (loading || current === null),
+    error,
+    reload,
+  };
 }

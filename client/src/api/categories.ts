@@ -1,8 +1,8 @@
 import { request } from "@/api/request";
-import type { Category, NewCategory, UpdateCategory } from "@/types/categories";
+import type { Category, MonthlyCategory, NewCategory, UpdateCategory } from "@/types/categories";
 
-export function getCategories(): Promise<Category[]> {
-  return request<Category[]>("GET", "/categories");
+export function getCategories(month: string): Promise<MonthlyCategory[]> {
+  return request<MonthlyCategory[]>("GET", `/categories?month=${month}`);
 }
 
 export function getCategoryById(id: number): Promise<Category> {

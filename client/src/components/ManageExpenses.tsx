@@ -10,7 +10,7 @@ import { DEFAULT_SCHEME, fonts, Palette, radii, useColors } from "@/constants/th
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import { ExpenseRow } from "@/types/expenses";
-import { categoryAmount, formatAmount } from "@/utils/amount";
+import { formatAmount } from "@/utils/amount";
 import { formatExpenseCount } from "@/utils/categories";
 import { blend } from "@/utils/color";
 import { formatPeriod, Period, toIsoMonth } from "@/utils/period";
@@ -145,7 +145,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
           <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
           <Text style={styles.period}>{formatPeriod(period)}</Text>
         </View>
-        <Text style={styles.total}>{formatAmount(categoryAmount(category))}</Text>
+        <Text style={styles.total}>{formatAmount(category.amount)}</Text>
       </View>
       <View style={styles.divider} />
       {category.expenses.length === 0 ? (

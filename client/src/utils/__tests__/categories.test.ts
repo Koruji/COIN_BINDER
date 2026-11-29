@@ -32,8 +32,8 @@ describe("isMandatoryCategory", () => {
 
 describe("findMandatoryCategory", () => {
   const rows: CategoryRow[] = [
-    { id: 1, name: "Loisirs", expenses: [] },
-    { id: 2, name: "obligatoire", expenses: [] },
+    { id: 1, name: "Loisirs", amount: 0, ratio: 0, expenses: [] },
+    { id: 2, name: "obligatoire", amount: 0, ratio: 0, expenses: [] },
   ];
 
   test("returns the mandatory category when present", () => {

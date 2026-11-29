@@ -12,17 +12,26 @@ const mockCreateCategory = jest.mocked(createCategory);
 const mockDeleteCategory = jest.mocked(deleteCategory);
 const mockUpdateExpense = jest.mocked(updateExpense);
 
+const october = { month: 9, year: 2026 };
+const november = { month: 10, year: 2026 };
+const december = { month: 11, year: 2026 };
+
+const oneOtherMonth = "1 dépense sur un autre mois sera aussi concernée par ce choix.";
+const twoOtherMonths = "2 dépenses sur d'autres mois seront aussi concernées par ce choix.";
+
 const categories: CategoryRow[] = [
-  { id: 1, name: "Obligatoire", expenses: [] },
+  { id: 1, name: "Obligatoire", amount: 0, ratio: 0, expenses: [] },
   {
     id: 2,
     name: "Loisirs",
+    amount: 1200,
+    ratio: 1,
     expenses: [
       { id: 10, label: "Cinéma", amount: 1200, month: "2026-10" },
       { id: 11, label: "Concert", amount: 4000, month: "2026-11" },
     ],
   },
-  { id: 3, name: "Vide", expenses: [] },
+  { id: 3, name: "Vide", amount: 0, ratio: 0, expenses: [] },
 ];
 
 describe("[integration] ManageCategories", () => {
@@ -32,7 +41,7 @@ describe("[integration] ManageCategories", () => {
   });
 
   test("lists the categories with their expense count, without the mandatory one", async () => {
-    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     expect(screen.getByText("Loisirs")).toBeOnTheScreen();
     expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
@@ -44,7 +53,7 @@ describe("[integration] ManageCategories", () => {
   test("deletes a category without expenses directly", async () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
-    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
 
@@ -54,25 +63,49 @@ describe("[integration] ManageCategories", () => {
 
   test("asks what to do with the expenses before deleting a non empty category", async () => {
     const user = userEvent.setup();
-    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
 
     expect(screen.getByText(/contient/)).toBeOnTheScreen();
     expect(screen.getByText(/2 dépenses/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Annuler" })).not.toBeOnTheScreen();
     expect(mockDeleteCategory).not.toHaveBeenCalled();
+  });
 
-    await user.press(screen.getByRole("button", { name: "Annuler" }));
+  test.each([
+    ["octobre", october, oneOtherMonth],
+    ["novembre", november, oneOtherMonth],
+    ["décembre", december, twoOtherMonths],
+  ])("warns about the expenses of other months when displaying %s", async (_, period, warning) => {
+    const user = userEvent.setup();
+    await render(<ManageCategories period={period} categories={categories} onChanged={jest.fn()} />);
 
-    expect(screen.getByText("Catégories existantes")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(warning);
     expect(mockDeleteCategory).not.toHaveBeenCalled();
+  });
+
+  test("shows no warning when every expense is in the displayed month", async () => {
+    const user = userEvent.setup();
+    const octoberOnly = categories.map((category) => ({
+      ...category,
+      expenses: category.expenses.filter((expense) => expense.month === "2026-10"),
+    }));
+    await render(<ManageCategories period={october} categories={octoberOnly} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+
+    expect(screen.getByText(/contient/)).toBeOnTheScreen();
+    expect(screen.queryByRole("alert")).not.toBeOnTheScreen();
   });
 
   test("moves the expenses to the mandatory category then deletes the category", async () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
     mockUpdateExpense.mockResolvedValue({} as never);
-    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
@@ -94,7 +127,7 @@ describe("[integration] ManageCategories", () => {
       created_at: "2026-10-01T00:00:00Z",
     });
     mockUpdateExpense.mockResolvedValue({} as never);
-    await render(<ManageCategories categories={categories.slice(1)} onChanged={jest.fn()} />);
+    await render(<ManageCategories period={october} categories={categories.slice(1)} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
@@ -107,7 +140,7 @@ describe("[integration] ManageCategories", () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
     mockUpdateExpense.mockRejectedValue(new Error("Failed to fetch"));
-    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
@@ -120,7 +153,7 @@ describe("[integration] ManageCategories", () => {
   test("deletes the category with its expenses when asked", async () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
-    await render(<ManageCategories categories={categories} onChanged={onChanged} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: "Supprimer les dépenses" }));
@@ -132,7 +165,7 @@ describe("[integration] ManageCategories", () => {
 
   test("refuses to create a category named like the mandatory one", async () => {
     const user = userEvent.setup();
-    await render(<ManageCategories categories={categories} onChanged={jest.fn()} />);
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "obligatoire");
     await user.press(screen.getByRole("button", { name: "Ajouter" }));

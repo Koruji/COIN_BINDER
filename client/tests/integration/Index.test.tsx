@@ -15,18 +15,29 @@ const categories: CategoryRow[] = [
   {
     id: 1,
     name: "Courses",
+    amount: 8690,
+    ratio: 0.87,
     expenses: [
       { id: 1, label: "Carrefour", amount: 5430, month: "2026-10" },
       { id: 2, label: "Lidl", amount: 3260, month: "2026-10" },
     ],
   },
-  { id: 2, name: "Abonnements", expenses: [{ id: 3, label: "Netflix", amount: 1349, month: "2026-10" }] },
+  {
+    id: 2,
+    name: "Abonnements",
+    amount: 1349,
+    ratio: 0.13,
+    expenses: [{ id: 3, label: "Netflix", amount: 1349, month: "2026-10" }],
+  },
 ];
+
+const summary = { month: "2026-10", expenses: 99999, categories_expenses: 12345 };
 
 describe("[integration] Index screen + useCategories", () => {
   test("shows a loader while the categories are loading", async () => {
     mockUseCategories.mockReturnValue({
       categories: [],
+      summary,
       loading: true,
       error: null,
       reload: jest.fn(),
@@ -37,9 +48,10 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.queryByText("Catégories")).not.toBeOnTheScreen();
   });
 
-  test("shows the categories and the computed total of the expenses", async () => {
+  test("shows the totals returned by the api", async () => {
     mockUseCategories.mockReturnValue({
       categories,
+      summary,
       loading: false,
       error: null,
       reload: jest.fn(),
@@ -50,12 +62,14 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.getByText("2 catégories")).toBeOnTheScreen();
     expect(screen.getByText("Courses")).toBeOnTheScreen();
     expect(screen.getByText("Abonnements")).toBeOnTheScreen();
-    expect(screen.getAllByText("100,39").length).toBeGreaterThan(0);
+    expect(screen.getByText("999,99")).toBeOnTheScreen();
+    expect(screen.getByText("123,45")).toBeOnTheScreen();
   });
 
   test("keeps showing the categories while reloading", async () => {
     mockUseCategories.mockReturnValue({
       categories,
+      summary,
       loading: true,
       error: null,
       reload: jest.fn(),
@@ -71,6 +85,7 @@ describe("[integration] Index screen + useCategories", () => {
     const reload = jest.fn();
     mockUseCategories.mockReturnValue({
       categories: [],
+      summary,
       loading: false,
       error: "ressource introuvable",
       reload,
@@ -86,22 +101,27 @@ describe("[integration] Index screen + useCategories", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  test("only counts the expenses of the displayed month and follows the month switcher", async () => {
+  test("displays the data of the selected month and follows the month switcher", async () => {
     const user = userEvent.setup();
-    mockUseCategories.mockReturnValue({
-      categories: [
-        {
-          id: 1,
-          name: "Courses",
-          expenses: [
-            { id: 1, label: "Carrefour", amount: 5000, month: "2026-10" },
-            { id: 2, label: "Lidl", amount: 3000, month: "2026-11" },
-          ],
-        },
-      ],
-      loading: false,
-      error: null,
-      reload: jest.fn(),
+    mockUseCategories.mockImplementation((period) => {
+      const amount = period.month === 9 ? 5000 : 3000;
+      const month = period.month === 9 ? "2026-10" : "2026-11";
+
+      return {
+        categories: [
+          {
+            id: 1,
+            name: "Courses",
+            amount,
+            ratio: 1,
+            expenses: [{ id: 1, label: "Carrefour", amount, month }],
+          },
+        ],
+        summary: { month, expenses: amount, categories_expenses: amount },
+        loading: false,
+        error: null,
+        reload: jest.fn(),
+      };
     });
 
     await render(<Index />);
@@ -119,6 +139,7 @@ describe("[integration] Index screen + useCategories", () => {
     const user = userEvent.setup();
     mockUseCategories.mockReturnValue({
       categories,
+      summary,
       loading: false,
       error: null,
       reload: jest.fn(),
@@ -143,6 +164,7 @@ describe("[integration] Index screen + useCategories", () => {
     const user = userEvent.setup();
     mockUseCategories.mockReturnValue({
       categories: [],
+      summary,
       loading: false,
       error: null,
       reload: jest.fn(),
@@ -161,16 +183,43 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.getAllByText("Gérer les catégories")).toHaveLength(1);
   });
 
+  test("cancels a category deletion when the dialog is closed", async () => {
+    const user = userEvent.setup();
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    await user.press(screen.getByText("Gérer les catégories"));
+    await user.press(screen.getByRole("button", { name: "Supprimer Courses" }));
+
+    expect(screen.getByText(/contient/)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Fermer" }));
+    await user.press(screen.getByText("Gérer les catégories"));
+
+    expect(screen.queryByText(/contient/)).not.toBeOnTheScreen();
+    expect(screen.getByText("Catégories existantes")).toBeOnTheScreen();
+  });
+
   test("shows the mandatory category in its own card, apart from the categories", async () => {
     mockUseCategories.mockReturnValue({
       categories: [
         {
           id: 1,
           name: "Obligatoire",
+          amount: 36900,
+          ratio: 0,
           expenses: [{ id: 1, label: "Loyer", amount: 36900, month: "2026-10" }],
         },
         ...categories,
       ],
+      summary,
       loading: false,
       error: null,
       reload: jest.fn(),

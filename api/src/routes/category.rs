@@ -1,14 +1,18 @@
 use crate::auth::AuthUser;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::category::{Category, NewCategory, UpdateCategory};
+use crate::models::category::{Category, MonthlyCategory, NewCategory, UpdateCategory};
+use crate::models::summary::MonthQuery;
+use crate::routes::expense::validate_month;
 use crate::state::AppState;
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
 const LABEL_MAX_LENGTH: usize = 30;
+const MANDATORY_LABEL: &str = "obligatoire";
 
+// ---------------- VALIDATIONS ---------------- //
 fn validate_label(label: &str) -> Result<String, AppError> {
     let label = label.trim();
 
@@ -27,14 +31,54 @@ fn validate_label(label: &str) -> Result<String, AppError> {
     Ok(label.to_string())
 }
 
+fn is_mandatory(label: &str) -> bool {
+    label.trim().to_lowercase() == MANDATORY_LABEL
+}
+
+// ---------------- ENDPOINTS ---------------- //
 pub async fn list_category(
     State(state): State<AppState>,
     auth_user: AuthUser,
-) -> Result<Json<Vec<Category>>, AppError> {
-    let categories = sqlx::query_as::<_, Category>("SELECT * FROM category WHERE user_id = ?")
-        .bind(auth_user.user_id)
-        .fetch_all(&state.pool)
-        .await?;
+    Query(query): Query<MonthQuery>,
+) -> Result<Json<Vec<MonthlyCategory>>, AppError> {
+    let month = query.month.unwrap_or_default();
+    validate_month(&month)?;
+
+    let categories = sqlx::query_as::<_, Category>(
+        "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0) AS amount, c.created_at 
+            FROM category c LEFT JOIN expense e ON e.category_id = c.id AND e.month = ? 
+            WHERE c.user_id = ? GROUP BY c.id ORDER BY c.id",
+    )
+    .bind(&month)
+    .bind(auth_user.user_id)
+    .fetch_all(&state.pool)
+    .await?;
+
+    let categories_total: i64 = categories
+        .iter()
+        .filter(|category| !is_mandatory(&category.label))
+        .map(|category| category.amount)
+        .sum();
+
+    let categories = categories
+        .into_iter()
+        .map(|category| {
+            let ratio = if is_mandatory(&category.label) || categories_total == 0 {
+                0.0
+            } else {
+                category.amount as f64 / categories_total as f64
+            };
+
+            MonthlyCategory {
+                id: category.id,
+                user_id: category.user_id,
+                label: category.label,
+                amount: category.amount,
+                ratio,
+                created_at: category.created_at,
+            }
+        })
+        .collect();
 
     Ok(Json(categories))
 }
