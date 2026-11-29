@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { createCategory } from "@/api/categories";
+import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 import { validateCategoryLabel } from "@/utils/categories";
@@ -34,11 +35,6 @@ function createStyles(scale: number, color: string, colors: Palette) {
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: s(radii.small),
-    },
-    error: {
-      color: colors.danger,
-      fontFamily: fonts.monoRegular,
-      fontSize: s(12),
     },
     submit: {
       alignSelf: "flex-end",
@@ -116,7 +112,7 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
         editable={!submitting}
         onSubmitEditing={submit}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Message text={error} /> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: submitting }}

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { createCategory, deleteCategory } from "@/api/categories";
 import { updateExpense } from "@/api/expenses";
 import { AddCategoryForm } from "@/components/AddCategoryForm";
+import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
@@ -13,9 +14,11 @@ import {
   isMandatoryCategory,
   MANDATORY_CATEGORY,
 } from "@/utils/categories";
+import { isInPeriod, Period } from "@/utils/period";
 
 type ManageCategoriesProps = {
   categories: CategoryRow[];
+  period: Period;
   onChanged: () => void;
 };
 
@@ -98,24 +101,10 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoBold,
       fontSize: s(12),
     },
-    cancel: {
-      alignSelf: "flex-start",
-      paddingVertical: s(4),
-    },
-    cancelText: {
-      color: colors.text,
-      fontFamily: fonts.monoSemiBold,
-      fontSize: s(12),
-    },
-    error: {
-      color: colors.danger,
-      fontFamily: fonts.monoRegular,
-      fontSize: s(12),
-    },
   });
 }
 
-export function ManageCategories({ categories, onChanged }: ManageCategoriesProps) {
+export function ManageCategories({ categories, period, onChanged }: ManageCategoriesProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -123,6 +112,8 @@ export function ManageCategories({ categories, onChanged }: ManageCategoriesProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const manageable = categories.filter((category) => !isMandatoryCategory(category.name));
+  const otherMonthsCount =
+    pending?.expenses.filter((expense) => !isInPeriod(expense.month, period)).length ?? 0;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -176,6 +167,16 @@ export function ManageCategories({ categories, onChanged }: ManageCategoriesProp
           <Text style={styles.confirmName}>{pending.name}</Text> contient{" "}
           {formatExpenseCount(pending.expenses.length)}. Que faire de ces dépenses ?
         </Text>
+        {otherMonthsCount > 0 ? (
+          <Message
+            variant="warning"
+            text={
+              otherMonthsCount > 1
+                ? `${formatExpenseCount(otherMonthsCount)} sur d'autres mois seront aussi concernées par ce choix.`
+                : `${formatExpenseCount(otherMonthsCount)} sur un autre mois sera aussi concernée par ce choix.`
+            }
+          />
+        ) : null}
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -192,16 +193,8 @@ export function ManageCategories({ categories, onChanged }: ManageCategoriesProp
         >
           <Text style={styles.choiceText}>Supprimer les dépenses</Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={() => setPending(null)}
-          style={styles.cancel}
-        >
-          <Text style={styles.cancelText}>Annuler</Text>
-        </Pressable>
         {busy ? <ActivityIndicator color={colors.text} /> : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Message text={error} /> : null}
       </View>
     );
   }
@@ -233,7 +226,7 @@ export function ManageCategories({ categories, onChanged }: ManageCategoriesProp
           ))}
         </ScrollView>
       )}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Message text={error} /> : null}
     </View>
   );
 }

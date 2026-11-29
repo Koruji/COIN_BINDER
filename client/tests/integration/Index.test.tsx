@@ -183,6 +183,30 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.getAllByText("Gérer les catégories")).toHaveLength(1);
   });
 
+  test("cancels a category deletion when the dialog is closed", async () => {
+    const user = userEvent.setup();
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    await user.press(screen.getByText("Gérer les catégories"));
+    await user.press(screen.getByRole("button", { name: "Supprimer Courses" }));
+
+    expect(screen.getByText(/contient/)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Fermer" }));
+    await user.press(screen.getByText("Gérer les catégories"));
+
+    expect(screen.queryByText(/contient/)).not.toBeOnTheScreen();
+    expect(screen.getByText("Catégories existantes")).toBeOnTheScreen();
+  });
+
   test("shows the mandatory category in its own card, apart from the categories", async () => {
     mockUseCategories.mockReturnValue({
       categories: [

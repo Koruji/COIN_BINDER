@@ -116,7 +116,7 @@ export default function Index() {
         title="Gérer les catégories"
         blurTarget={blurTarget}
       >
-        <ManageCategories categories={categories} onChanged={reload} />
+        <ManageCategories categories={categories} period={period} onChanged={reload} />
       </BinderDialog>
     </View>
   );
