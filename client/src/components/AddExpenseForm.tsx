@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { ComponentRef, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { createExpense } from "@/api/expenses";
 import { Message } from "@/components/Message";
@@ -14,6 +14,7 @@ type AddExpenseFormProps = {
   categoryId: number;
   month: string;
   onCreated: () => void;
+  onPendingChange?: (label: string | null) => void;
 };
 
 function createStyles(scale: number, colors: Palette) {
@@ -66,7 +67,12 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormProps) {
+export function AddExpenseForm({
+  categoryId,
+  month,
+  onCreated,
+  onPendingChange,
+}: AddExpenseFormProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -99,6 +105,7 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
     }
     setSubmitting(true);
     setError(null);
+    onPendingChange?.(label.trim());
     try {
       await createExpense({
         category_id: categoryId,
@@ -113,6 +120,7 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
       setError(e instanceof Error ? e.message : "Unknown error");
     } finally {
       setSubmitting(false);
+      onPendingChange?.(null);
     }
   }
 
@@ -153,11 +161,7 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
           onPress={submit}
           style={[styles.submit, submitting && styles.submitDisabled]}
         >
-          {submitting ? (
-            <ActivityIndicator color={colors.onColor} />
-          ) : (
-            <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
-          )}
+          <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
         </Pressable>
       </View>
       {error ? <Message text={error} /> : null}

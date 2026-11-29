@@ -1,11 +1,13 @@
 import { BlurTargetView } from "expo-blur";
 import { ComponentRef, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { Header } from "@/components/Header";
+import { HomeSkeleton } from "@/components/HomeSkeleton";
+import { LoadingPill } from "@/components/LoadingPill";
 import { ManageCategories } from "@/components/ManageCategories";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
@@ -27,6 +29,7 @@ export default function Index() {
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
   const { categories, summary, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
+  const initialLoading = loading && summary === null;
   const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
   const mandatoryCategory = findMandatoryCategory(periodCategories);
   const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
@@ -56,7 +59,7 @@ export default function Index() {
                 year={period.year}
                 remaining="1040, 61"
                 savings="100, 00"
-                expenses={summary ? formatAmount(summary.expenses) : "…"}
+                expenses={summary ? formatAmount(summary.expenses) : initialLoading ? null : "…"}
                 onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
                 onNextMonth={() => setPeriod(shiftMonth(period, 1))}
               />
@@ -78,8 +81,8 @@ export default function Index() {
                     <Text style={[styles.retry, { color: colors.text }]}>Réessayer</Text>
                   </Pressable>
                 </View>
-              ) : loading && categories.length === 0 ? (
-                <ActivityIndicator color={colors.text} />
+              ) : initialLoading ? (
+                <HomeSkeleton />
               ) : (
                 <>
                   <MandatoryCard
@@ -96,6 +99,7 @@ export default function Index() {
               )}
             </View>
           </ScrollView>
+          {loading ? <LoadingPill text={summary ? "Mise à jour…" : "Chargement…"} /> : null}
         </View>
       </BlurTargetView>
 

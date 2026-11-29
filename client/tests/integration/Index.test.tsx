@@ -34,10 +34,10 @@ const categories: CategoryRow[] = [
 const summary = { month: "2026-10", expenses: 99999, categories_expenses: 12345 };
 
 describe("[integration] Index screen + useCategories", () => {
-  test("shows a loader while the categories are loading", async () => {
+  test("shows the skeleton and the loading pill while the month is loading", async () => {
     mockUseCategories.mockReturnValue({
       categories: [],
-      summary,
+      summary: null,
       loading: true,
       error: null,
       reload: jest.fn(),
@@ -45,7 +45,10 @@ describe("[integration] Index screen + useCategories", () => {
 
     await render(<Index />);
 
-    expect(screen.queryByText("Catégories")).not.toBeOnTheScreen();
+    expect(screen.getByText("Chargement…")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Chargement")).toBeOnTheScreen();
+    expect(screen.queryByText("Gérer les catégories")).not.toBeOnTheScreen();
+    expect(screen.queryByText("…")).not.toBeOnTheScreen();
   });
 
   test("shows the totals returned by the api", async () => {
@@ -78,6 +81,7 @@ describe("[integration] Index screen + useCategories", () => {
     await render(<Index />);
 
     expect(screen.getByText("Courses")).toBeOnTheScreen();
+    expect(screen.getByText("Mise à jour…")).toBeOnTheScreen();
   });
 
   test("shows the error and retries when pressing the button", async () => {

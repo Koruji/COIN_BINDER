@@ -17,7 +17,7 @@ Auteur : [@Koruji](https://github.com/Koruji)
 | [`client/`](client) | Expo, React Native, expo-router, TypeScript, Jest |
 | [`api/`](api) | Rust, axum, sqlx, SQLite |
 | [`openapi.yaml`](openapi.yaml) | Contrat d'API partagé entre le client et l'API |
-| [`shared/`](shared) | Ressources communes (logos) |
+| [`shared/`](shared) | Ressources communes (logos, pièce de chargement) |
 
 ## Structure
 
@@ -27,7 +27,7 @@ Auteur : [@Koruji](https://github.com/Koruji)
 │   ├── migrations/ Schéma SQL (appliqué au démarrage)
 │   └── src/        routes, modèles, erreurs, auth
 ├── client/         Application Expo / React Native
-├── shared/         Logos
+├── shared/         Logos et pièce de chargement
 ├── openapi.yaml    Contrat d'API
 └── docker-compose.yml   Swagger UI sur le contrat
 ```
@@ -163,6 +163,20 @@ Les erreurs renvoyées par l'API sont affichées sous le formulaire, ou dans la 
 Dans **Gérer les catégories**, une catégorie sans aucune dépense est supprimée directement. Sinon, l'application propose de déplacer ses dépenses vers Obligatoire ou de les supprimer. La croix de la fenêtre annule. Le choix porte sur les dépenses de **tous les mois** : un message de prévention le signale quand certaines sont hors du mois affiché.
 
 Les icônes de cet écran viennent de [Bootstrap Icons](https://icons.getbootstrap.com) (paquet `bootstrap-icons`).
+
+## Chargements
+
+Pendant les attentes, l'application anime la pièce [`shared/coin-loader.gif`](shared/coin-loader.gif), copiée dans `client/assets/images`.
+
+| Situation | Affichage |
+|---|---|
+| Lancement, pendant le chargement des polices | Logo centré |
+| Premier chargement et changement de mois | Cartes en squelette et pastille « Chargement… » en haut de l'écran |
+| Rechargement après un ajout, une suppression ou un déplacement | Données conservées et pastille « Mise à jour… » |
+| Ajout d'une dépense ou d'une catégorie | Ligne en pointillés avec le nom saisi et « Ajout… » |
+| Confirmation de suppression d'une dépense | Bouton « Suppression… » |
+| Suppression d'une catégorie vide | « Suppression… » sur la ligne concernée |
+| Catégorie avec dépenses : déplacer ou supprimer | « Déplacement… » ou « Suppression… » dans le bouton choisi |
 
 ## Tests
 

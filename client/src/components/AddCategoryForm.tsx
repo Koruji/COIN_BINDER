@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { createCategory } from "@/api/categories";
 import { Message } from "@/components/Message";
@@ -9,6 +9,7 @@ import { validateCategoryLabel } from "@/utils/categories";
 
 type AddCategoryFormProps = {
   onCreated: () => void;
+  onPendingChange?: (label: string | null) => void;
   reservedLabel?: string;
   color?: string;
 };
@@ -57,7 +58,12 @@ function createStyles(scale: number, color: string, colors: Palette) {
   });
 }
 
-export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategoryFormProps) {
+export function AddCategoryForm({
+  onCreated,
+  onPendingChange,
+  reservedLabel,
+  color,
+}: AddCategoryFormProps) {
   const scale = useScale();
   const colors = useColors();
   const formColor = color ?? colors.categories;
@@ -87,6 +93,7 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
     }
     setSubmitting(true);
     setError(null);
+    onPendingChange?.(label.trim());
     try {
       await createCategory({ label: label.trim() });
       setLabel("");
@@ -95,6 +102,7 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
       setError(e instanceof Error ? e.message : "Unknown error");
     } finally {
       setSubmitting(false);
+      onPendingChange?.(null);
     }
   }
 
@@ -120,11 +128,7 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
         onPress={submit}
         style={[styles.submit, submitting && styles.submitDisabled]}
       >
-        {submitting ? (
-          <ActivityIndicator color={colors.onColor} />
-        ) : (
-          <Text style={styles.submitLabel}>Ajouter</Text>
-        )}
+        <Text style={styles.submitLabel}>Ajouter</Text>
       </Pressable>
     </View>
   );

@@ -10,6 +10,8 @@ import {
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 
+import { LaunchScreen } from "@/components/LaunchScreen";
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     IBMPlexMono_400Regular,
@@ -20,7 +22,7 @@ export default function RootLayout() {
   });
 
   if (!loaded && !error) {
-    return null;
+    return <LaunchScreen />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

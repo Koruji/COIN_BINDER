@@ -1,11 +1,12 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 
-import { deleteExpense } from "@/api/expenses";
+import { createExpense, deleteExpense } from "@/api/expenses";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { CategoryRow } from "@/types/categories";
 
 jest.mock("@/api/expenses");
 
+const mockCreateExpense = jest.mocked(createExpense);
 const mockDeleteExpense = jest.mocked(deleteExpense);
 
 const period = { month: 10, year: 2026 };
@@ -52,6 +53,38 @@ describe("[integration] ManageExpenses", () => {
     expect(screen.getByText("0 dépense")).toBeOnTheScreen();
     expect(screen.getByText("0,00")).toBeOnTheScreen();
     expect(screen.getByText("Aucune dépense de saisie")).toBeOnTheScreen();
+  });
+
+  test("shows the pending expense while it is being added, even in an empty category", async () => {
+    const user = userEvent.setup();
+    mockCreateExpense.mockReturnValue(new Promise(() => {}));
+    await render(
+      <ManageExpenses
+        category={{ ...category, amount: 0, expenses: [] }}
+        period={period}
+        onChanged={jest.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Libellé de la dépense"), "Péage");
+    await user.type(screen.getByLabelText("Montant de la dépense"), "12");
+    await user.press(screen.getByRole("button", { name: "Ajouter la dépense" }));
+
+    expect(screen.getByText("Péage")).toBeOnTheScreen();
+    expect(screen.getByText("Ajout…")).toBeOnTheScreen();
+    expect(screen.queryByText("Aucune dépense de saisie")).not.toBeOnTheScreen();
+  });
+
+  test("shows the loader in the confirmation while deleting", async () => {
+    const user = userEvent.setup();
+    mockDeleteExpense.mockReturnValue(new Promise(() => {}));
+    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
+    await user.press(screen.getByRole("button", { name: "Supprimer" }));
+
+    expect(screen.getByText("Suppression…")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Chargement")).toBeOnTheScreen();
   });
 
   test("asks for a confirmation and deletes nothing when cancelled", async () => {

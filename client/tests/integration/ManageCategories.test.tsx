@@ -163,6 +163,45 @@ describe("[integration] ManageCategories", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
+  test("shows the pending category while it is being created", async () => {
+    const user = userEvent.setup();
+    mockCreateCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    expect(screen.getByText("Abonnements")).toBeOnTheScreen();
+    expect(screen.getByText("Ajout…")).toBeOnTheScreen();
+  });
+
+  test("shows the loader on the row of an empty category being deleted", async () => {
+    const user = userEvent.setup();
+    mockDeleteCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    expect(screen.getAllByText("Suppression…")).toHaveLength(1);
+  });
+
+  test.each([
+    ["Déplacer vers Obligatoire", "Déplacement…", "Supprimer les dépenses"],
+    ["Supprimer les dépenses", "Suppression…", "Déplacer vers Obligatoire"],
+  ])("shows the loader in the chosen button after pressing %s", async (choice, busy, other) => {
+    const user = userEvent.setup();
+    mockUpdateExpense.mockReturnValue(new Promise(() => {}));
+    mockDeleteCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: choice }));
+
+    expect(screen.getByText(busy)).toBeOnTheScreen();
+    expect(screen.getByText(other)).toBeOnTheScreen();
+    expect(screen.queryByText(choice)).not.toBeOnTheScreen();
+  });
+
   test("refuses to create a category named like the mandatory one", async () => {
     const user = userEvent.setup();
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);

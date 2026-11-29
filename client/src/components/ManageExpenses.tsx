@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { deleteExpense } from "@/api/expenses";
 import { AddExpenseForm } from "@/components/AddExpenseForm";
+import { CoinLoader } from "@/components/CoinLoader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { icons } from "@/constants/icons";
 import { DEFAULT_SCHEME, fonts, Palette, radii, useColors } from "@/constants/theme";
@@ -75,6 +76,12 @@ function createStyles(scale: number, colors: Palette) {
       backgroundColor: blend(colors.secondaryText, colors.card, 0.13),
       borderRadius: s(radii.small),
     },
+    pendingRow: {
+      backgroundColor: "transparent",
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.categories,
+    },
     label: {
       flex: 1,
       color: colors.secondaryText,
@@ -116,6 +123,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [pending, setPending] = useState<ExpenseRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function askDelete(expense: ExpenseRow) {
@@ -149,10 +157,12 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
       </View>
       <View style={styles.divider} />
       {category.expenses.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>Aucune dépense de saisie</Text>
-          <Image source={noElement} style={styles.emptyIcon} contentFit="contain" />
-        </View>
+        adding === null ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>Aucune dépense de saisie</Text>
+            <Image source={noElement} style={styles.emptyIcon} contentFit="contain" />
+          </View>
+        ) : null
       ) : (
         <ScrollView
           style={styles.list}
@@ -178,11 +188,21 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
           ))}
         </ScrollView>
       )}
+      {adding !== null ? (
+        <View style={[styles.row, styles.pendingRow]}>
+          <Text style={styles.label} numberOfLines={1}>
+            {adding}
+          </Text>
+          <CoinLoader size={22} />
+          <Text style={styles.amount}>Ajout…</Text>
+        </View>
+      ) : null}
       <View style={styles.divider} />
       <AddExpenseForm
         categoryId={category.id}
         month={toIsoMonth(period)}
         onCreated={onChanged}
+        onPendingChange={setAdding}
       />
       <ConfirmDialog
         visible={pending !== null}
@@ -193,6 +213,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
             : ""
         }
         confirmLabel="Supprimer"
+        busyLabel="Suppression…"
         busy={deleting}
         error={error}
         onConfirm={confirmDelete}

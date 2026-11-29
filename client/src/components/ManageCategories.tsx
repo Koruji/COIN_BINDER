@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { createCategory, deleteCategory } from "@/api/categories";
 import { updateExpense } from "@/api/expenses";
 import { AddCategoryForm } from "@/components/AddCategoryForm";
+import { CoinLoader } from "@/components/CoinLoader";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -22,6 +23,8 @@ type ManageCategoriesProps = {
   onChanged: () => void;
 };
 
+type Running = "move" | "delete" | number;
+
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
 
@@ -33,6 +36,9 @@ function createStyles(scale: number, colors: Palette) {
       color: colors.text,
       fontFamily: fonts.monoBold,
       fontSize: s(12),
+    },
+    rows: {
+      gap: s(8),
     },
     list: {
       maxHeight: s(240),
@@ -51,8 +57,21 @@ function createStyles(scale: number, colors: Palette) {
       backgroundColor: colors.background,
       borderRadius: s(radii.small),
     },
+    pendingRow: {
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.categories,
+    },
     rowInfo: {
       flex: 1,
+    },
+    deleting: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: s(6),
+    },
+    deleteDisabled: {
+      opacity: 0.45,
     },
     name: {
       color: colors.text,
@@ -88,6 +107,8 @@ function createStyles(scale: number, colors: Palette) {
     choice: {
       minHeight: s(40),
       paddingHorizontal: s(12),
+      flexDirection: "row",
+      gap: s(8),
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: colors.categories,
@@ -109,14 +130,16 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [pending, setPending] = useState<CategoryRow | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<Running | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const busy = running !== null;
   const manageable = categories.filter((category) => !isMandatoryCategory(category.name));
   const otherMonthsCount =
     pending?.expenses.filter((expense) => !isInPeriod(expense.month, period)).length ?? 0;
 
-  async function run(action: () => Promise<void>) {
-    setBusy(true);
+  async function run(kind: Running, action: () => Promise<void>) {
+    setRunning(kind);
     setError(null);
     try {
       await action();
@@ -125,21 +148,21 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error");
     } finally {
-      setBusy(false);
+      setRunning(null);
     }
   }
 
   function askDelete(category: CategoryRow) {
     setError(null);
     if (category.expenses.length === 0) {
-      run(() => deleteCategory(category.id));
+      run(category.id, () => deleteCategory(category.id));
       return;
     }
     setPending(category);
   }
 
   function moveAndDelete(category: CategoryRow) {
-    return run(async () => {
+    return run("move", async () => {
       const mandatoryId =
         findMandatoryCategory(categories)?.id ??
         (await createCategory({ label: MANDATORY_CATEGORY })).id;
@@ -157,7 +180,7 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
   }
 
   function removeWithExpenses(category: CategoryRow) {
-    return run(() => deleteCategory(category.id));
+    return run("delete", () => deleteCategory(category.id));
   }
 
   if (pending) {
@@ -183,7 +206,10 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
           onPress={() => moveAndDelete(pending)}
           style={styles.choice}
         >
-          <Text style={styles.choiceText}>Déplacer vers {MANDATORY_CATEGORY}</Text>
+          {running === "move" ? <CoinLoader size={28} /> : null}
+          <Text style={styles.choiceText}>
+            {running === "move" ? "Déplacement…" : `Déplacer vers ${MANDATORY_CATEGORY}`}
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -191,9 +217,11 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
           onPress={() => removeWithExpenses(pending)}
           style={[styles.choice, styles.choiceDanger]}
         >
-          <Text style={styles.choiceText}>Supprimer les dépenses</Text>
+          {running === "delete" ? <CoinLoader size={28} /> : null}
+          <Text style={styles.choiceText}>
+            {running === "delete" ? "Suppression…" : "Supprimer les dépenses"}
+          </Text>
         </Pressable>
-        {busy ? <ActivityIndicator color={colors.text} /> : null}
         {error ? <Message text={error} /> : null}
       </View>
     );
@@ -201,31 +229,57 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
 
   return (
     <View style={styles.container}>
-      <AddCategoryForm onCreated={onChanged} reservedLabel={MANDATORY_CATEGORY} />
+      <AddCategoryForm
+        onCreated={onChanged}
+        onPendingChange={setAdding}
+        reservedLabel={MANDATORY_CATEGORY}
+      />
       <Text style={styles.section}>Catégories existantes</Text>
-      {manageable.length === 0 ? (
-        <Text style={styles.empty}>Aucune catégorie à gérer</Text>
-      ) : (
-        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-          {manageable.map((category) => (
-            <View key={category.id} style={styles.row}>
-              <View style={styles.rowInfo}>
-                <Text style={styles.name}>{category.name}</Text>
-                <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
+      <View style={styles.rows}>
+        {manageable.length === 0 ? (
+          adding === null ? (
+            <Text style={styles.empty}>Aucune catégorie à gérer</Text>
+          ) : null
+        ) : (
+          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            {manageable.map((category) => (
+              <View key={category.id} style={styles.row}>
+                <View style={styles.rowInfo}>
+                  <Text style={styles.name}>{category.name}</Text>
+                  <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Supprimer ${category.name}`}
+                  disabled={busy}
+                  onPress={() => askDelete(category)}
+                  hitSlop={8}
+                >
+                  {running === category.id ? (
+                    <View style={styles.deleting}>
+                      <CoinLoader size={22} />
+                      <Text style={styles.deleteText}>Suppression…</Text>
+                    </View>
+                  ) : (
+                    <Text style={[styles.deleteText, busy && styles.deleteDisabled]}>
+                      Supprimer
+                    </Text>
+                  )}
+                </Pressable>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Supprimer ${category.name}`}
-                disabled={busy}
-                onPress={() => askDelete(category)}
-                hitSlop={8}
-              >
-                <Text style={styles.deleteText}>Supprimer</Text>
-              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        {adding !== null ? (
+          <View style={[styles.row, styles.pendingRow]}>
+            <View style={styles.rowInfo}>
+              <Text style={styles.name}>{adding}</Text>
+              <Text style={styles.count}>Ajout…</Text>
             </View>
-          ))}
-        </ScrollView>
-      )}
+            <CoinLoader />
+          </View>
+        ) : null}
+      </View>
       {error ? <Message text={error} /> : null}
     </View>
   );
