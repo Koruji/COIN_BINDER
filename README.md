@@ -77,6 +77,10 @@ Selon la cible : `http://10.0.2.2:3000` sur un émulateur Android, l'IP locale d
 
 ### Documentation de l'API
 
+Le Swagger est publié en ligne : [koruji.github.io/COIN_BINDER](https://koruji.github.io/COIN_BINDER/). Il est mis à jour quand `openapi.yaml` change sur `develop`.
+
+Pour le consulter en local :
+
 ```bash
 docker compose up
 ```
