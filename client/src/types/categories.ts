@@ -8,6 +8,10 @@ export type Category = {
   created_at: string
 }
 
+export type MonthlyCategory = Category & {
+  ratio: number
+}
+
 export type NewCategory = {
   label: string
 }
@@ -19,5 +23,7 @@ export type UpdateCategory = {
 export type CategoryRow = {
   id: number;
   name: string;
+  amount: number;
+  ratio: number;
   expenses: ExpenseRow[]
 };

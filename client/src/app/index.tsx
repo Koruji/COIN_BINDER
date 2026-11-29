@@ -25,7 +25,7 @@ export default function Index() {
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
-  const { categories, loading, error, reload } = useCategories();
+  const { categories, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
   const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
   const mandatoryExpenses = findMandatoryCategory(periodCategories)?.expenses ?? [];

@@ -1,12 +1,13 @@
-import { Category } from "@/types/categories";
+import { MonthlyCategory } from "@/types/categories";
 import { Expense } from "@/types/expenses";
 import { toCategoryRow } from "../categories";
 
-const category: Category = {
+const category: MonthlyCategory = {
   id: 10,
   user_id: 2,
   label: "Sorties, events",
   amount: 999,
+  ratio: 0.25,
   created_at: "2026-10-01T00:00:00Z",
 };
 
@@ -45,10 +46,12 @@ describe("toCategoryRow", () => {
     expect(toCategoryRow(category).expenses).toEqual([]);
   });
 
-  test("does not carry over the API amount, user_id or created_at", () => {
+  test("keeps the API amount and ratio but not user_id or created_at", () => {
     expect(toCategoryRow(category, [])).toEqual({
       id: 10,
       name: "Sorties, events",
+      amount: 999,
+      ratio: 0.25,
       expenses: [],
     });
   });
