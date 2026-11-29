@@ -85,16 +85,38 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET` | `/categories` | Liste des catégories (avec le total de leurs dépenses) |
+| `GET` | `/categories?month=YYYY-MM` | Liste des catégories avec leur total et leur proportion sur le mois |
 | `POST` | `/categories` | Crée une catégorie |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |
-| `GET` | `/categories/{id}/expenses` | Dépenses d'une catégorie |
+| `GET` | `/categories/{id}/expenses` | Dépenses d'une catégorie, tous mois confondus |
 | `POST` | `/categories/expenses` | Crée une dépense |
 | `GET` `PUT` `DELETE` | `/categories/expenses/{id}` | Lit, modifie, supprime une dépense |
+| `GET` | `/summary?month=YYYY-MM` | Totaux du mois, avec et sans les dépenses obligatoires |
 
 Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
 
 Les erreurs ont toutes la forme `{ "message": "..." }`. Le détail complet est dans [`openapi.yaml`](openapi.yaml).
+
+## Totaux du mois
+
+Tous les totaux et les proportions sont calculés par l'API ; l'application les affiche sans les recalculer. Le paramètre `month` est obligatoire : absent ou mal formé, il renvoie une erreur `400`.
+
+`GET /categories?month=2026-11` renvoie toutes les catégories. `amount` est le total du mois en centimes, et `ratio` la part de la catégorie, entre 0 et 1, dans le total hors Obligatoire. `ratio` vaut 0 pour Obligatoire ou si ce total est nul.
+
+`GET /summary?month=2026-11` renvoie les totaux globaux :
+
+```json
+{ "month": "2026-11", "expenses": 87921, "categories_expenses": 51021 }
+```
+
+| Champ | Contenu | Affichage |
+|---|---|---|
+| `expenses` | Toutes les dépenses du mois | En-tête |
+| `categories_expenses` | Les dépenses du mois hors Obligatoire | Carte « Catégories » |
+
+Un mois sans dépense n'est pas une erreur : les totaux valent 0, les catégories restent listées et leur liste de dépenses est vide.
+
+La liste des dépenses reste fournie par `GET /categories/{id}/expenses`, qui renvoie un tableau de tous les mois. L'application le filtre sur le mois affiché. Après un ajout ou une suppression, elle recharge les totaux.
 
 ## Dépenses
 
@@ -115,7 +137,7 @@ Une dépense est créée avec les champs suivants, tous obligatoires :
 
 Une règle non respectée renvoie une erreur `400` et aucune dépense n'est créée. À la modification, les règles du libellé, du montant et de la catégorie s'appliquent aussi. `category_id` y est facultatif, et le mois n'est pas modifiable.
 
-Les montants sont des entiers dans l'API comme dans la base, y compris le total d'une catégorie, qui cumule les dépenses de tous les mois. L'application calcule les totaux qu'elle affiche à partir des dépenses du mois sélectionné.
+Les montants sont des entiers dans l'API comme dans la base. Dans la liste des catégories, `amount` porte sur le mois demandé. Les routes de lecture, de création et de modification d'une catégorie renvoient quant à elles le cumul de tous les mois.
 
 ### Dans l'application
 
@@ -135,6 +157,10 @@ Le montant se saisit avec une virgule ou un point, avec ou sans le symbole `€`
 | Autre saisie non reconnue (`abc`, `1 000`) | `Le montant saisi n'est pas valide.` |
 
 Les erreurs renvoyées par l'API sont affichées sous le formulaire, ou dans la fenêtre de confirmation pour une suppression.
+
+### Supprimer une catégorie
+
+Dans **Gérer les catégories**, une catégorie sans aucune dépense est supprimée directement. Sinon, l'application propose de déplacer ses dépenses vers Obligatoire ou de les supprimer. La croix de la fenêtre annule. Le choix porte sur les dépenses de **tous les mois** : un message de prévention le signale quand certaines sont hors du mois affiché.
 
 Les icônes de cet écran viennent de [Bootstrap Icons](https://icons.getbootstrap.com) (paquet `bootstrap-icons`).
 

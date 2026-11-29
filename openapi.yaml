@@ -6,13 +6,19 @@ servers:
   - url: http://localhost:3000
 tags:
   - name: categories
+  - name: summary
 paths:
   /categories:
     get:
       tags:
         - categories
-      summary: Get all user categories
+      summary: Get all user categories with their totals for a month
+      description: >-
+        Returns every category, sorted by ID, including those without any expense
+        in the month (amount is 0). Amounts and ratios are computed by the API.
       operationId: getCategories
+      parameters:
+        - $ref: '#/components/parameters/month'
       responses:
         '200':
           description: Successful response
@@ -21,23 +27,34 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Category'
+                  $ref: '#/components/schemas/MonthlyCategory'
               example:
                 - id: 1
                   user_id: 1
                   label: Courses
                   amount: 21595
+                  ratio: 0.4232570902177535
                   created_at: "2026-10-01T09:30:00Z"
                 - id: 2
                   user_id: 1
                   label: Dépenses Civic
                   amount: 25480
+                  ratio: 0.4994022069344
                   created_at: "2026-10-01T09:31:00Z"
                 - id: 3
                   user_id: 1
                   label: Abonnements
                   amount: 3946
+                  ratio: 0.0773407028478
                   created_at: "2026-10-01T09:32:00Z"
+                - id: 4
+                  user_id: 1
+                  label: Obligatoire
+                  amount: 36900
+                  ratio: 0
+                  created_at: "2026-10-01T09:33:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidMonth'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -152,6 +169,10 @@ paths:
       tags:
         - categories
       summary: Get all expenses for a category
+      description: >-
+        Returns the expenses of every month, without a total. The client filters
+        the list on the displayed month; monthly totals come from /categories and
+        /summary.
       operationId: getExpensesByCategoryId
       parameters:
         - $ref: '#/components/parameters/categoryId'
@@ -166,7 +187,7 @@ paths:
                   $ref: '#/components/schemas/Expense'
               examples:
                 courses:
-                  summary: Dépenses de la catégorie Courses
+                  summary: Expenses of the Courses category
                   value:
                     - id: 1
                       label: Carrefour
@@ -197,7 +218,7 @@ paths:
                       amount: 4190
                       created_at: "2026-10-23T12:10:00Z"
                 civic:
-                  summary: Dépenses de la catégorie Dépenses Civic
+                  summary: Expenses of the Dépenses Civic category
                   value:
                     - id: 5
                       label: Plein essence TotalEnergies
@@ -228,7 +249,7 @@ paths:
                       amount: 2800
                       created_at: "2026-10-19T11:15:00Z"
                 abonnements:
-                  summary: Dépenses de la catégorie Abonnements
+                  summary: Expenses of the Abonnements category
                   value:
                     - id: 9
                       label: Netflix
@@ -377,8 +398,46 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /summary:
+    get:
+      tags:
+        - summary
+      summary: Get the totals of a month
+      operationId: getSummary
+      parameters:
+        - $ref: '#/components/parameters/month'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthSummary'
+              examples:
+                filled:
+                  summary: Month with expenses
+                  value:
+                    month: "2026-10"
+                    expenses: 87921
+                    categories_expenses: 51021
+                empty:
+                  summary: Empty month
+                  value:
+                    month: "2026-11"
+                    expenses: 0
+                    categories_expenses: 0
+        '400':
+          $ref: '#/components/responses/InvalidMonth'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   parameters:
+    month:
+      name: month
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Month'
     categoryId:
       name: categoryId
       in: path
@@ -410,19 +469,53 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Total of the category's expenses in cents.
+          description: >-
+            Total of the category's expenses in cents. On the list
+            (GET /categories), it covers the requested month; on the other category
+            routes, it adds up every month.
         created_at:
           type: string
           format: date-time
+    MonthlyCategory:
+      allOf:
+        - $ref: '#/components/schemas/Category'
+        - type: object
+          required: [ratio]
+          properties:
+            ratio:
+              type: number
+              format: double
+              minimum: 0
+              maximum: 1
+              description: >-
+                Share of the category in the month's total, excluding the mandatory
+                category (Obligatoire). It is 0 for that category, or when this total
+                is 0.
+    MonthSummary:
+      type: object
+      required: [month, expenses, categories_expenses]
+      properties:
+        month:
+          $ref: '#/components/schemas/Month'
+        expenses:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total of all the month's expenses, in cents.
+        categories_expenses:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Total of the month in cents, excluding the mandatory category (Obligatoire)."
     CategoryLabel:
       type: string
       minLength: 1
       maxLength: 30
       pattern: '\S'
       description: >-
-        Nom de la catégorie, de 1 à 30 caractères. Les espaces au début et à la fin
-        sont retirés avant la validation et l'enregistrement. Le nom est unique par
-        utilisateur, sans tenir compte des majuscules.
+        Category name, from 1 to 30 characters. Leading and trailing spaces are
+        removed before validation and saving. The name is unique per user, ignoring
+        case.
     NewCategory:
       type: object
       required: [label]
@@ -506,6 +599,14 @@ components:
         message:
           type: string
   responses:
+    InvalidMonth:
+      description: Month missing or not in YYYY-MM format
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Le mois doit être au format YYYY-MM
     InvalidCategoryLabel:
       description: Invalid request, or category label empty or longer than 30 characters
       content:
@@ -514,11 +615,11 @@ components:
             $ref: '#/components/schemas/Error'
           examples:
             empty:
-              summary: Nom vide
+              summary: Empty name
               value:
                 message: Le nom de la catégorie est obligatoire
             tooLong:
-              summary: Nom trop long
+              summary: Name too long
               value:
                 message: Le nom de la catégorie ne doit pas dépasser 30 caractères
     CategoryLabelConflict:
