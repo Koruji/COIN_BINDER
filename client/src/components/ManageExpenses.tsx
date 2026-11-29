@@ -8,6 +8,7 @@ import { CoinLoader } from "@/components/CoinLoader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { icons } from "@/constants/icons";
 import { DEFAULT_SCHEME, fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import { ExpenseRow } from "@/types/expenses";
@@ -124,6 +125,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
   const [pending, setPending] = useState<ExpenseRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
+  const showAdding = useDelayedFlag(adding !== null);
   const [error, setError] = useState<string | null>(null);
 
   function askDelete(expense: ExpenseRow) {
@@ -157,7 +159,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
       </View>
       <View style={styles.divider} />
       {category.expenses.length === 0 ? (
-        adding === null ? (
+        !showAdding ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>Aucune dépense de saisie</Text>
             <Image source={noElement} style={styles.emptyIcon} contentFit="contain" />
@@ -188,7 +190,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
           ))}
         </ScrollView>
       )}
-      {adding !== null ? (
+      {showAdding ? (
         <View style={[styles.row, styles.pendingRow]}>
           <Text style={styles.label} numberOfLines={1}>
             {adding}

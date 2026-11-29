@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { CoinLoader } from "@/components/CoinLoader";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 
 type ConfirmDialogProps = {
@@ -99,6 +100,7 @@ export function ConfirmDialog({
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
+  const showBusy = useDelayedFlag(busy);
 
   function cancel() {
     if (!busy) onCancel();
@@ -121,7 +123,7 @@ export function ConfirmDialog({
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={cancel}
-              style={[styles.button, styles.cancel, busy && styles.disabled]}
+              style={[styles.button, styles.cancel, showBusy && styles.disabled]}
             >
               <Text style={styles.cancelText}>Annuler</Text>
             </Pressable>
@@ -132,8 +134,8 @@ export function ConfirmDialog({
               onPress={onConfirm}
               style={[styles.button, styles.confirm]}
             >
-              {busy ? <CoinLoader size={28} /> : null}
-              <Text style={styles.confirmText}>{busy ? busyLabel : confirmLabel}</Text>
+              {showBusy ? <CoinLoader size={28} /> : null}
+              <Text style={styles.confirmText}>{showBusy ? busyLabel : confirmLabel}</Text>
             </Pressable>
           </View>
         </View>

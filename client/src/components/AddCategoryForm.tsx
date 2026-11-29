@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { createCategory } from "@/api/categories";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { validateCategoryLabel } from "@/utils/categories";
 
@@ -73,6 +74,7 @@ export function AddCategoryForm({
   );
   const [label, setLabel] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const showSubmitting = useDelayedFlag(submitting);
   const [error, setError] = useState<string | null>(null);
 
   function changeLabel(value: string) {
@@ -126,7 +128,7 @@ export function AddCategoryForm({
         accessibilityState={{ disabled: submitting }}
         disabled={submitting}
         onPress={submit}
-        style={[styles.submit, submitting && styles.submitDisabled]}
+        style={[styles.submit, showSubmitting && styles.submitDisabled]}
       >
         <Text style={styles.submitLabel}>Ajouter</Text>
       </Pressable>

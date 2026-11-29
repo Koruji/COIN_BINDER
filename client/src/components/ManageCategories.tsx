@@ -7,6 +7,7 @@ import { AddCategoryForm } from "@/components/AddCategoryForm";
 import { CoinLoader } from "@/components/CoinLoader";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import {
@@ -134,6 +135,9 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = running !== null;
+  const showBusy = useDelayedFlag(busy);
+  const shownRunning = showBusy ? running : null;
+  const showAdding = useDelayedFlag(adding !== null);
   const manageable = categories.filter((category) => !isMandatoryCategory(category.name));
   const otherMonthsCount =
     pending?.expenses.filter((expense) => !isInPeriod(expense.month, period)).length ?? 0;
@@ -206,9 +210,9 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
           onPress={() => moveAndDelete(pending)}
           style={styles.choice}
         >
-          {running === "move" ? <CoinLoader size={28} /> : null}
+          {shownRunning === "move" ? <CoinLoader size={28} /> : null}
           <Text style={styles.choiceText}>
-            {running === "move" ? "Déplacement…" : `Déplacer vers ${MANDATORY_CATEGORY}`}
+            {shownRunning === "move" ? "Déplacement…" : `Déplacer vers ${MANDATORY_CATEGORY}`}
           </Text>
         </Pressable>
         <Pressable
@@ -217,9 +221,9 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
           onPress={() => removeWithExpenses(pending)}
           style={[styles.choice, styles.choiceDanger]}
         >
-          {running === "delete" ? <CoinLoader size={28} /> : null}
+          {shownRunning === "delete" ? <CoinLoader size={28} /> : null}
           <Text style={styles.choiceText}>
-            {running === "delete" ? "Suppression…" : "Supprimer les dépenses"}
+            {shownRunning === "delete" ? "Suppression…" : "Supprimer les dépenses"}
           </Text>
         </Pressable>
         {error ? <Message text={error} /> : null}
@@ -237,7 +241,7 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
       <Text style={styles.section}>Catégories existantes</Text>
       <View style={styles.rows}>
         {manageable.length === 0 ? (
-          adding === null ? (
+          !showAdding ? (
             <Text style={styles.empty}>Aucune catégorie à gérer</Text>
           ) : null
         ) : (
@@ -255,13 +259,13 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
                   onPress={() => askDelete(category)}
                   hitSlop={8}
                 >
-                  {running === category.id ? (
+                  {shownRunning === category.id ? (
                     <View style={styles.deleting}>
                       <CoinLoader size={22} />
                       <Text style={styles.deleteText}>Suppression…</Text>
                     </View>
                   ) : (
-                    <Text style={[styles.deleteText, busy && styles.deleteDisabled]}>
+                    <Text style={[styles.deleteText, showBusy && styles.deleteDisabled]}>
                       Supprimer
                     </Text>
                   )}
@@ -270,7 +274,7 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
             ))}
           </ScrollView>
         )}
-        {adding !== null ? (
+        {showAdding ? (
           <View style={[styles.row, styles.pendingRow]}>
             <View style={styles.rowInfo}>
               <Text style={styles.name}>{adding}</Text>

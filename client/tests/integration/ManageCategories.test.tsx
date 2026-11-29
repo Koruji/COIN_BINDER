@@ -1,8 +1,9 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import { createCategory, deleteCategory } from "@/api/categories";
 import { updateExpense } from "@/api/expenses";
 import { ManageCategories } from "@/components/ManageCategories";
+import { LOADER_DELAY } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
 
 jest.mock("@/api/categories");
@@ -34,7 +35,17 @@ const categories: CategoryRow[] = [
   { id: 3, name: "Vide", amount: 0, ratio: 0, expenses: [] },
 ];
 
+function waitFor(duration: number) {
+  return act(() => {
+    jest.advanceTimersByTime(duration);
+  });
+}
+
 describe("[integration] ManageCategories", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.resetAllMocks();
     mockDeleteCategory.mockResolvedValue(undefined);
@@ -164,6 +175,7 @@ describe("[integration] ManageCategories", () => {
   });
 
   test("shows the pending category while it is being created", async () => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     mockCreateCategory.mockReturnValue(new Promise(() => {}));
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
@@ -171,16 +183,21 @@ describe("[integration] ManageCategories", () => {
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
     await user.press(screen.getByRole("button", { name: "Ajouter" }));
 
+    await waitFor(LOADER_DELAY);
+
     expect(screen.getByText("Abonnements")).toBeOnTheScreen();
     expect(screen.getByText("Ajout…")).toBeOnTheScreen();
   });
 
   test("shows the loader on the row of an empty category being deleted", async () => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     mockDeleteCategory.mockReturnValue(new Promise(() => {}));
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    await waitFor(LOADER_DELAY);
 
     expect(screen.getAllByText("Suppression…")).toHaveLength(1);
   });
@@ -189,6 +206,7 @@ describe("[integration] ManageCategories", () => {
     ["Déplacer vers Obligatoire", "Déplacement…", "Supprimer les dépenses"],
     ["Supprimer les dépenses", "Suppression…", "Déplacer vers Obligatoire"],
   ])("shows the loader in the chosen button after pressing %s", async (choice, busy, other) => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     mockUpdateExpense.mockReturnValue(new Promise(() => {}));
     mockDeleteCategory.mockReturnValue(new Promise(() => {}));
@@ -196,6 +214,8 @@ describe("[integration] ManageCategories", () => {
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: choice }));
+
+    await waitFor(LOADER_DELAY);
 
     expect(screen.getByText(busy)).toBeOnTheScreen();
     expect(screen.getByText(other)).toBeOnTheScreen();

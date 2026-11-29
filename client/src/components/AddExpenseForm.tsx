@@ -6,6 +6,7 @@ import { createExpense } from "@/api/expenses";
 import { Message } from "@/components/Message";
 import { icons } from "@/constants/icons";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { parseAmount } from "@/utils/amount";
 import { blend } from "@/utils/color";
@@ -80,6 +81,7 @@ export function AddExpenseForm({
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const showSubmitting = useDelayedFlag(submitting);
   const [error, setError] = useState<string | null>(null);
 
   function changeLabel(value: string) {
@@ -159,7 +161,7 @@ export function AddExpenseForm({
           accessibilityState={{ disabled: submitting }}
           disabled={submitting}
           onPress={submit}
-          style={[styles.submit, submitting && styles.submitDisabled]}
+          style={[styles.submit, showSubmitting && styles.submitDisabled]}
         >
           <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
         </Pressable>

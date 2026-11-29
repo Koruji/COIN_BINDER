@@ -168,6 +168,8 @@ Les icônes de cet écran viennent de [Bootstrap Icons](https://icons.getbootstr
 
 Pendant les attentes, l'application anime la pièce [`shared/coin-loader.gif`](shared/coin-loader.gif), copiée dans `client/assets/images`.
 
+Un chargement de moins d'une seconde n'affiche aucun indicateur, pour éviter les sauts à l'écran : au changement de mois, les cartes précédentes restent affichées, non cliquables, jusqu'à l'arrivée des nouvelles. Au-delà d'une seconde, les affichages ci-dessous apparaissent (hors logo de lancement, immédiat). Sur l'accueil, le squelette et la pastille restent au moins 0,6 s. Ces durées sont réglées dans [`useDelayedFlag.ts`](client/src/hooks/useDelayedFlag.ts).
+
 | Situation | Affichage |
 |---|---|
 | Lancement, pendant le chargement des polices | Logo centré |

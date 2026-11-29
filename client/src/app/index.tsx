@@ -13,11 +13,19 @@ import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
 import { fonts, useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
+import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
+import { CategoryRow } from "@/types/categories";
+import { MonthSummary } from "@/types/summary";
 import { formatAmount } from "@/utils/amount";
 import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
 import { filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
+
+type ShownMonth = {
+  categories: CategoryRow[];
+  summary: MonthSummary;
+};
 
 export default function Index() {
   const colors = useColors();
@@ -30,9 +38,23 @@ export default function Index() {
   const { categories, summary, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
   const initialLoading = loading && summary === null;
+  const showSkeleton = useDelayedFlag(initialLoading, LOADER_MIN_DURATION);
+  const showPill = useDelayedFlag(loading, LOADER_MIN_DURATION);
+  const [lastMonth, setLastMonth] = useState<ShownMonth | null>(null);
+  if (summary && lastMonth?.summary !== summary) {
+    setLastMonth({ categories: periodCategories, summary });
+  }
+  const shownMonth = summary ? { categories: periodCategories, summary } : lastMonth;
   const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
-  const mandatoryCategory = findMandatoryCategory(periodCategories);
-  const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
+  const shownCategories = shownMonth?.categories ?? [];
+  const mandatoryCategory = findMandatoryCategory(shownCategories);
+  const otherCategories = shownCategories.filter((category) => !isMandatoryCategory(category.name));
+
+  function headerExpenses() {
+    if (error) return "…";
+    if (showSkeleton) return null;
+    return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
+  }
 
   return (
     <View style={styles.root}>
@@ -59,7 +81,7 @@ export default function Index() {
                 year={period.year}
                 remaining="1040, 61"
                 savings="100, 00"
-                expenses={summary ? formatAmount(summary.expenses) : initialLoading ? null : "…"}
+                expenses={headerExpenses()}
                 onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
                 onNextMonth={() => setPeriod(shiftMonth(period, 1))}
               />
@@ -81,25 +103,27 @@ export default function Index() {
                     <Text style={[styles.retry, { color: colors.text }]}>Réessayer</Text>
                   </Pressable>
                 </View>
-              ) : initialLoading ? (
+              ) : showSkeleton ? (
                 <HomeSkeleton />
-              ) : (
-                <>
+              ) : shownMonth ? (
+                <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
                   <MandatoryCard
                     expenses={mandatoryCategory?.expenses ?? []}
                     total={mandatoryCategory?.amount ?? 0}
                   />
                   <CategoriesCard
                     categories={otherCategories}
-                    total={summary?.categories_expenses ?? 0}
+                    total={shownMonth.summary.categories_expenses}
                     onManageExpenses={(category) => setDialogCategoryId(category.id)}
                     onManageCategories={() => setManageCategoriesOpen(true)}
                   />
-                </>
-              )}
+                </View>
+              ) : null}
             </View>
           </ScrollView>
-          {loading ? <LoadingPill text={summary ? "Mise à jour…" : "Chargement…"} /> : null}
+          {showPill ? (
+            <LoadingPill text={showSkeleton || !shownMonth ? "Chargement…" : "Mise à jour…"} />
+          ) : null}
         </View>
       </BlurTargetView>
 
@@ -153,6 +177,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoSemiBold,
     fontSize: 14,
     textDecorationLine: "underline",
+  },
+  cards: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    gap: 24,
   },
   body: {
     flex: 1,

@@ -1,7 +1,8 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import { createExpense, deleteExpense } from "@/api/expenses";
 import { ManageExpenses } from "@/components/ManageExpenses";
+import { LOADER_DELAY } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
 
 jest.mock("@/api/expenses");
@@ -24,7 +25,17 @@ const category: CategoryRow = {
 
 const warning = "La dépense « Essence » de 57,00 sera définitivement supprimée.";
 
+function waitFor(duration: number) {
+  return act(() => {
+    jest.advanceTimersByTime(duration);
+  });
+}
+
 describe("[integration] ManageExpenses", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     mockDeleteExpense.mockReset();
   });
@@ -56,6 +67,7 @@ describe("[integration] ManageExpenses", () => {
   });
 
   test("shows the pending expense while it is being added, even in an empty category", async () => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     mockCreateExpense.mockReturnValue(new Promise(() => {}));
     await render(
@@ -70,12 +82,15 @@ describe("[integration] ManageExpenses", () => {
     await user.type(screen.getByLabelText("Montant de la dépense"), "12");
     await user.press(screen.getByRole("button", { name: "Ajouter la dépense" }));
 
+    await waitFor(LOADER_DELAY);
+
     expect(screen.getByText("Péage")).toBeOnTheScreen();
     expect(screen.getByText("Ajout…")).toBeOnTheScreen();
     expect(screen.queryByText("Aucune dépense de saisie")).not.toBeOnTheScreen();
   });
 
   test("shows the loader in the confirmation while deleting", async () => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     mockDeleteExpense.mockReturnValue(new Promise(() => {}));
     await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
@@ -83,8 +98,24 @@ describe("[integration] ManageExpenses", () => {
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
 
+    await waitFor(LOADER_DELAY);
+
     expect(screen.getByText("Suppression…")).toBeOnTheScreen();
     expect(screen.getByLabelText("Chargement")).toBeOnTheScreen();
+  });
+
+  test("shows no loader when the deletion takes less than the delay", async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup();
+    mockDeleteExpense.mockReturnValue(new Promise(() => {}));
+    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
+    await user.press(screen.getByRole("button", { name: "Supprimer" }));
+    await waitFor(LOADER_DELAY / 2);
+
+    expect(screen.queryByText("Suppression…")).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText("Chargement")).not.toBeOnTheScreen();
   });
 
   test("asks for a confirmation and deletes nothing when cancelled", async () => {
