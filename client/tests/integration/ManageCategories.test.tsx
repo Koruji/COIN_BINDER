@@ -13,16 +13,18 @@ const mockDeleteCategory = jest.mocked(deleteCategory);
 const mockUpdateExpense = jest.mocked(updateExpense);
 
 const categories: CategoryRow[] = [
-  { id: 1, name: "Obligatoire", expenses: [] },
+  { id: 1, name: "Obligatoire", amount: 0, ratio: 0, expenses: [] },
   {
     id: 2,
     name: "Loisirs",
+    amount: 1200,
+    ratio: 1,
     expenses: [
       { id: 10, label: "Cinéma", amount: 1200, month: "2026-10" },
       { id: 11, label: "Concert", amount: 4000, month: "2026-11" },
     ],
   },
-  { id: 3, name: "Vide", expenses: [] },
+  { id: 3, name: "Vide", amount: 0, ratio: 0, expenses: [] },
 ];
 
 describe("[integration] ManageCategories", () => {

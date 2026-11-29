@@ -13,6 +13,8 @@ const period = { month: 10, year: 2026 };
 const category: CategoryRow = {
   id: 2,
   name: "CIVIC",
+  amount: 15700,
+  ratio: 1,
   expenses: [
     { id: 10, label: "Essence", amount: 5700, month: "2026-11" },
     { id: 11, label: "Garage", amount: 10000, month: "2026-11" },
@@ -41,7 +43,7 @@ describe("[integration] ManageExpenses", () => {
   test("shows the empty state without expenses", async () => {
     await render(
       <ManageExpenses
-        category={{ ...category, expenses: [] }}
+        category={{ ...category, amount: 0, expenses: [] }}
         period={period}
         onChanged={jest.fn()}
       />,

@@ -12,7 +12,7 @@ import { MandatoryCard } from "@/components/MandatoryCard";
 import { fonts, useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
 import { scaled, useScale } from "@/hooks/useScale";
-import { formatAmount, totalAmount } from "@/utils/amount";
+import { formatAmount } from "@/utils/amount";
 import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
 import { filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
@@ -25,10 +25,10 @@ export default function Index() {
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
-  const { categories, loading, error, reload } = useCategories(period);
+  const { categories, summary, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
   const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
-  const mandatoryExpenses = findMandatoryCategory(periodCategories)?.expenses ?? [];
+  const mandatoryCategory = findMandatoryCategory(periodCategories);
   const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
 
   return (
@@ -56,7 +56,7 @@ export default function Index() {
                 year={period.year}
                 remaining="1040, 61"
                 savings="100, 00"
-                expenses={formatAmount(totalAmount(periodCategories))}
+                expenses={summary ? formatAmount(summary.expenses) : "…"}
                 onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
                 onNextMonth={() => setPeriod(shiftMonth(period, 1))}
               />
@@ -82,9 +82,13 @@ export default function Index() {
                 <ActivityIndicator color={colors.text} />
               ) : (
                 <>
-                  <MandatoryCard expenses={mandatoryExpenses} />
+                  <MandatoryCard
+                    expenses={mandatoryCategory?.expenses ?? []}
+                    total={mandatoryCategory?.amount ?? 0}
+                  />
                   <CategoriesCard
                     categories={otherCategories}
+                    total={summary?.categories_expenses ?? 0}
                     onManageExpenses={(category) => setDialogCategoryId(category.id)}
                     onManageCategories={() => setManageCategoriesOpen(true)}
                   />

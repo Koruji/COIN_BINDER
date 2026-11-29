@@ -39,6 +39,8 @@ describe("filterByPeriod", () => {
         {
             id: 1,
             name: "Courses",
+            amount: 0,
+            ratio: 0,
             expenses: [
                 { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10" },
                 { id: 2, label: "Lidl", amount: 32.6, month: "2026-11" },
@@ -47,6 +49,8 @@ describe("filterByPeriod", () => {
         {
             id: 2,
             name: "Abonnements",
+            amount: 0,
+            ratio: 0,
             expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-11" }],
         },
     ];

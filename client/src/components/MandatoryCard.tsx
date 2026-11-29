@@ -10,6 +10,7 @@ import { formatAmount } from "@/utils/amount";
 
 type MandatoryCardProps = {
   expenses: ExpenseRow[];
+  total: number;
   color?: string;
   onAddExpense?: () => void;
   onDeleteExpense?: (expense: ExpenseRow) => void;
@@ -76,6 +77,7 @@ function createStyles(scale: number, colors: Palette) {
 
 export function MandatoryCard({
   expenses,
+  total,
   color,
   onAddExpense,
   onDeleteExpense,
@@ -83,7 +85,6 @@ export function MandatoryCard({
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
-  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
     <BinderCard
