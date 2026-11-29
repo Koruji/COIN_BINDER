@@ -1,19 +1,22 @@
 import { Image } from "expo-image";
 import { ComponentRef, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { createExpense } from "@/api/expenses";
 import { Message } from "@/components/Message";
 import { icons } from "@/constants/icons";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { parseAmount } from "@/utils/amount";
 import { blend } from "@/utils/color";
+import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
 
 type AddExpenseFormProps = {
   categoryId: number;
   month: string;
   onCreated: () => void;
+  onPendingChange?: (label: string | null) => void;
 };
 
 function createStyles(scale: number, colors: Palette) {
@@ -59,6 +62,14 @@ function createStyles(scale: number, colors: Palette) {
     submitDisabled: {
       opacity: 0.5,
     },
+    submitRetry: {
+      backgroundColor: colors.danger,
+    },
+    retryIcon: {
+      color: colors.onColor,
+      fontFamily: fonts.monoBold,
+      fontSize: s(18),
+    },
     submitIcon: {
       width: s(20),
       height: s(20),
@@ -66,7 +77,12 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormProps) {
+export function AddExpenseForm({
+  categoryId,
+  month,
+  onCreated,
+  onPendingChange,
+}: AddExpenseFormProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -74,7 +90,9 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const showSubmitting = useDelayedFlag(submitting);
+  const [error, setError] = useState<AppError | null>(null);
+  const retrying = error !== null && error.kind !== "input";
 
   function changeLabel(value: string) {
     setLabel(value);
@@ -89,16 +107,17 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
   async function submit() {
     if (submitting) return;
     if (label.trim() === "") {
-      setError("Le libellé est obligatoire");
+      setError(inputError("Le libellé est obligatoire"));
       return;
     }
     const parsed = parseAmount(amount);
     if (parsed.error !== null) {
-      setError(parsed.error);
+      setError(inputError(parsed.error));
       return;
     }
     setSubmitting(true);
     setError(null);
+    onPendingChange?.(label.trim());
     try {
       await createExpense({
         category_id: categoryId,
@@ -110,9 +129,12 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
       setAmount("");
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const failure = describeError(e);
+      setError(failure);
+      if (failure.kind === "timeout") onCreated();
     } finally {
       setSubmitting(false);
+      onPendingChange?.(null);
     }
   }
 
@@ -147,20 +169,26 @@ export function AddExpenseForm({ categoryId, month, onCreated }: AddExpenseFormP
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ajouter la dépense"
+          accessibilityLabel={retrying ? "Réessayer l’ajout de la dépense" : "Ajouter la dépense"}
           accessibilityState={{ disabled: submitting }}
           disabled={submitting}
           onPress={submit}
-          style={[styles.submit, submitting && styles.submitDisabled]}
+          style={[
+            styles.submit,
+            retrying && styles.submitRetry,
+            showSubmitting && styles.submitDisabled,
+          ]}
         >
-          {submitting ? (
-            <ActivityIndicator color={colors.onColor} />
+          {retrying ? (
+            <Text style={styles.retryIcon}>↻</Text>
           ) : (
             <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
           )}
         </Pressable>
       </View>
-      {error ? <Message text={error} /> : null}
+      {error ? (
+        <Message text={actionErrorMessage(error, "Dépense non ajoutée.", "Ajout non confirmé.")} />
+      ) : null}
     </View>
   );
 }

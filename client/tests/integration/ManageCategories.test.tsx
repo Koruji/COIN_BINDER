@@ -1,8 +1,10 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import { createCategory, deleteCategory } from "@/api/categories";
+import { ApiError, NetworkError } from "@/api/errors";
 import { updateExpense } from "@/api/expenses";
 import { ManageCategories } from "@/components/ManageCategories";
+import { LOADER_DELAY } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
 
 jest.mock("@/api/categories");
@@ -34,7 +36,17 @@ const categories: CategoryRow[] = [
   { id: 3, name: "Vide", amount: 0, ratio: 0, expenses: [] },
 ];
 
+function waitFor(duration: number) {
+  return act(() => {
+    jest.advanceTimersByTime(duration);
+  });
+}
+
 describe("[integration] ManageCategories", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.resetAllMocks();
     mockDeleteCategory.mockResolvedValue(undefined);
@@ -139,15 +151,90 @@ describe("[integration] ManageCategories", () => {
   test("keeps the category when moving an expense fails", async () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
-    mockUpdateExpense.mockRejectedValue(new Error("Failed to fetch"));
+    mockUpdateExpense.mockRejectedValue(new NetworkError());
     await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
     await user.press(screen.getByRole("button", { name: "Déplacer vers Obligatoire" }));
 
-    expect(screen.getByText("Failed to fetch")).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "Déplacement non terminé : une partie des dépenses a pu être déplacée. Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.",
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "↻ Réessayer le déplacement" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Supprimer les dépenses" })).toBeOnTheScreen();
     expect(mockDeleteCategory).not.toHaveBeenCalled();
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("retries an empty category deletion from its row", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockDeleteCategory.mockRejectedValueOnce(new NetworkError());
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    expect(screen.getByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Échec · Réessayer : Vide" }));
+
+    expect(mockDeleteCategory).toHaveBeenCalledTimes(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).not.toBeOnTheScreen();
+  });
+
+  test("keeps only the message of the latest failed action", async () => {
+    const user = userEvent.setup();
+    mockCreateCategory.mockRejectedValue(new NetworkError());
+    mockDeleteCategory.mockRejectedValue(new NetworkError());
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    expect(screen.queryByText("Échec de l’ajout")).not.toBeOnTheScreen();
+    expect(screen.getAllByText(/Impossible de joindre le serveur/)).toHaveLength(1);
+
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    expect(screen.queryByText("Échec · Réessayer")).not.toBeOnTheScreen();
+    expect(screen.getAllByText(/Impossible de joindre le serveur/)).toHaveLength(1);
+  });
+
+  test("refreshes instead of retrying when the category no longer exists", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockDeleteCategory.mockRejectedValue(new ApiError(404, "ressource introuvable"));
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+    await user.press(screen.getByRole("button", { name: "Échec · Actualiser : Vide" }));
+
+    expect(mockDeleteCategory).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows a failed row that retries the category creation", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockCreateCategory.mockRejectedValueOnce(new NetworkError());
+    mockCreateCategory.mockResolvedValue({} as never);
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    expect(screen.getByText("Échec de l’ajout")).toBeOnTheScreen();
+    expect(screen.getByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Réessayer l’ajout de Abonnements" }));
+
+    expect(mockCreateCategory).toHaveBeenCalledTimes(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Échec de l’ajout")).not.toBeOnTheScreen();
   });
 
   test("deletes the category with its expenses when asked", async () => {
@@ -161,6 +248,54 @@ describe("[integration] ManageCategories", () => {
     expect(mockUpdateExpense).not.toHaveBeenCalled();
     expect(mockDeleteCategory).toHaveBeenCalledWith(2);
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows the pending category while it is being created", async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup();
+    mockCreateCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    await waitFor(LOADER_DELAY);
+
+    expect(screen.getByText("Abonnements")).toBeOnTheScreen();
+    expect(screen.getByText("Ajout…")).toBeOnTheScreen();
+  });
+
+  test("shows the loader on the row of an empty category being deleted", async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup();
+    mockDeleteCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
+
+    await waitFor(LOADER_DELAY);
+
+    expect(screen.getAllByText("Suppression…")).toHaveLength(1);
+  });
+
+  test.each([
+    ["Déplacer vers Obligatoire", "Déplacement…", "Supprimer les dépenses"],
+    ["Supprimer les dépenses", "Suppression…", "Déplacer vers Obligatoire"],
+  ])("shows the loader in the chosen button after pressing %s", async (choice, busy, other) => {
+    jest.useFakeTimers();
+    const user = userEvent.setup();
+    mockUpdateExpense.mockReturnValue(new Promise(() => {}));
+    mockDeleteCategory.mockReturnValue(new Promise(() => {}));
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: choice }));
+
+    await waitFor(LOADER_DELAY);
+
+    expect(screen.getByText(busy)).toBeOnTheScreen();
+    expect(screen.getByText(other)).toBeOnTheScreen();
+    expect(screen.queryByText(choice)).not.toBeOnTheScreen();
   });
 
   test("refuses to create a category named like the mandatory one", async () => {

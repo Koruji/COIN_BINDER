@@ -1,14 +1,8 @@
+import { ApiError, NetworkError, TimeoutError } from "@/api/errors";
+
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
-export class ApiError extends Error {
-  status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
-}
+export const REQUEST_TIMEOUT = 10000;
 
 export async function request<T>(
   method: Method,
@@ -22,22 +16,33 @@ export async function request<T>(
   }
 
   const hasBody = body !== undefined;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
-  const response = await fetch(`${baseUrl}${path}`, {
-    method,
-    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
-    body: hasBody ? JSON.stringify(body) : undefined,
-  });
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+      body: hasBody ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    }).catch(() => {
+      throw new NetworkError();
+    });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    const message = error?.message ?? `${method} ${path} failed`;
-    throw new ApiError(response.status, message);
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      const message = error?.message ?? `${method} ${path} failed`;
+      throw new ApiError(response.status, message);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return await response.json();
+  } catch (e) {
+    throw controller.signal.aborted ? new TimeoutError() : e;
+  } finally {
+    clearTimeout(timer);
   }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json();
 }

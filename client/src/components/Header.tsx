@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { BinderCard } from "@/components/BinderCard";
+import { SkeletonBar } from "@/components/SkeletonBar";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 
@@ -14,7 +15,7 @@ type HeaderProps = {
   year: number;
   remaining: string;
   savings: string;
-  expenses: string;
+  expenses: string | null;
   onPreviousMonth?: () => void;
   onNextMonth?: () => void;
 };
@@ -142,9 +143,13 @@ export function Header({
               <Text style={[styles.detail, { color: colors.mandatory }]}>
                 Dépenses
               </Text>
-              <Text style={[styles.detail, { color: colors.mandatory }]}>
-                {expenses}
-              </Text>
+              {expenses === null ? (
+                <SkeletonBar width={60} />
+              ) : (
+                <Text style={[styles.detail, { color: colors.mandatory }]}>
+                  {expenses}
+                </Text>
+              )}
             </View>
           </View>
         </BinderCard>

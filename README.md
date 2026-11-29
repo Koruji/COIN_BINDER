@@ -17,7 +17,7 @@ Auteur : [@Koruji](https://github.com/Koruji)
 | [`client/`](client) | Expo, React Native, expo-router, TypeScript, Jest |
 | [`api/`](api) | Rust, axum, sqlx, SQLite |
 | [`openapi.yaml`](openapi.yaml) | Contrat d'API partagé entre le client et l'API |
-| [`shared/`](shared) | Ressources communes (logos) |
+| [`shared/`](shared) | Ressources communes (logos, pièce de chargement) |
 
 ## Structure
 
@@ -27,7 +27,7 @@ Auteur : [@Koruji](https://github.com/Koruji)
 │   ├── migrations/ Schéma SQL (appliqué au démarrage)
 │   └── src/        routes, modèles, erreurs, auth
 ├── client/         Application Expo / React Native
-├── shared/         Logos
+├── shared/         Logos et pièce de chargement
 ├── openapi.yaml    Contrat d'API
 └── docker-compose.yml   Swagger UI sur le contrat
 ```
@@ -163,6 +163,46 @@ Les erreurs renvoyées par l'API sont affichées sous le formulaire, ou dans la 
 Dans **Gérer les catégories**, une catégorie sans aucune dépense est supprimée directement. Sinon, l'application propose de déplacer ses dépenses vers Obligatoire ou de les supprimer. La croix de la fenêtre annule. Le choix porte sur les dépenses de **tous les mois** : un message de prévention le signale quand certaines sont hors du mois affiché.
 
 Les icônes de cet écran viennent de [Bootstrap Icons](https://icons.getbootstrap.com) (paquet `bootstrap-icons`).
+
+## Chargements
+
+Pendant les attentes, l'application anime la pièce [`shared/coin-loader.gif`](shared/coin-loader.gif), copiée dans `client/assets/images`.
+
+Un chargement de moins d'une seconde n'affiche aucun indicateur, pour éviter les sauts à l'écran : au changement de mois, les cartes précédentes restent affichées, non cliquables, jusqu'à l'arrivée des nouvelles. Au-delà d'une seconde, les affichages ci-dessous apparaissent (hors logo de lancement, immédiat). Sur l'accueil, le squelette et la pastille restent au moins 0,6 s. Ces durées sont réglées dans [`useDelayedFlag.ts`](client/src/hooks/useDelayedFlag.ts).
+
+| Situation | Affichage |
+|---|---|
+| Lancement, pendant le chargement des polices | Logo centré |
+| Premier chargement et changement de mois | Cartes en squelette et pastille « Chargement… » en haut de l'écran |
+| Rechargement après un ajout, une suppression ou un déplacement | Données conservées et pastille « Mise à jour… » |
+| Ajout d'une dépense ou d'une catégorie | Ligne en pointillés avec le nom saisi et « Ajout… » |
+| Confirmation de suppression d'une dépense | Bouton « Suppression… » |
+| Suppression d'une catégorie vide | « Suppression… » sur la ligne concernée |
+| Catégorie avec dépenses : déplacer ou supprimer | « Déplacement… » ou « Suppression… » dans le bouton choisi |
+
+## Erreurs
+
+Les messages sont construits dans [`errors.ts`](client/src/utils/errors.ts) : la cause, puis un conseil. Chaque requête est abandonnée après 10 s sans réponse ([`request.ts`](client/src/api/request.ts)).
+
+| Cause | Message |
+|---|---|
+| Serveur injoignable | Impossible de joindre le serveur. Vérifie ta connexion puis réessaie. |
+| Pas de réponse en 10 s | Le serveur met trop de temps à répondre. |
+| Erreur interne | Le serveur a rencontré un problème. Réessaie dans quelques instants. |
+| Élément introuvable | Cet élément n’existe plus. Actualise pour voir les données à jour. |
+| Saisie refusée (nom déjà pris, montant invalide…) | Message de l'API, sans bouton de relance |
+
+Après un délai dépassé, l'action a pu être enregistrée : l'application recharge les données, annonce un résultat « non confirmé » et demande de vérifier la liste avant de réessayer. Pour un élément introuvable, « Réessayer » devient « Actualiser ».
+
+| Situation | Affichage |
+|---|---|
+| Premier chargement ou changement de mois impossible | Classeur « Données indisponibles » avec « Réessayer » |
+| Rechargement impossible après une modification | Données conservées et pastille rouge « Mise à jour impossible » |
+| Ajout d'une dépense impossible | Message et bouton d'ajout transformé en relance, saisie conservée |
+| Suppression d'une dépense impossible | Message dans la confirmation et bouton « Réessayer » |
+| Ajout d'une catégorie impossible | Ligne en échec avec « Réessayer » |
+| Suppression d'une catégorie vide impossible | « Échec · Réessayer » sur la ligne |
+| Déplacement ou suppression d'une catégorie impossible | Message et « Réessayer » sur le bouton choisi |
 
 ## Tests
 

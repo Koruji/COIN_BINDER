@@ -1,8 +1,11 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import Index from "@/app/index";
+import { NetworkError } from "@/api/errors";
 import { useCategories } from "@/hooks/useCategories";
+import { LOADER_DELAY, LOADER_MIN_DURATION } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
+import { describeError } from "@/utils/errors";
 
 jest.mock("@/hooks/useCategories");
 jest.mock("react-native-safe-area-context", () => ({
@@ -33,11 +36,22 @@ const categories: CategoryRow[] = [
 
 const summary = { month: "2026-10", expenses: 99999, categories_expenses: 12345 };
 
+function waitFor(duration: number) {
+  return act(() => {
+    jest.advanceTimersByTime(duration);
+  });
+}
+
 describe("[integration] Index screen + useCategories", () => {
-  test("shows a loader while the categories are loading", async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test("shows the skeleton and the loading pill while the month is loading", async () => {
+    jest.useFakeTimers();
     mockUseCategories.mockReturnValue({
       categories: [],
-      summary,
+      summary: null,
       loading: true,
       error: null,
       reload: jest.fn(),
@@ -45,7 +59,51 @@ describe("[integration] Index screen + useCategories", () => {
 
     await render(<Index />);
 
-    expect(screen.queryByText("Catégories")).not.toBeOnTheScreen();
+    await waitFor(LOADER_DELAY);
+
+    expect(screen.getByText("Chargement…")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Chargement")).toBeOnTheScreen();
+    expect(screen.queryByText("Gérer les catégories")).not.toBeOnTheScreen();
+    expect(screen.queryByText("…")).not.toBeOnTheScreen();
+  });
+
+  test("keeps the previous month on screen when the next one loads quickly", async () => {
+    jest.useFakeTimers();
+    const loaded = { categories, summary, loading: false, error: null, reload: jest.fn() };
+    mockUseCategories.mockReturnValue(loaded);
+    const { rerender } = await render(<Index />);
+
+    mockUseCategories.mockReturnValue({ ...loaded, categories: [], summary: null, loading: true });
+    await rerender(<Index />);
+    await waitFor(LOADER_DELAY / 2);
+
+    expect(screen.getByText("Courses")).toBeOnTheScreen();
+    expect(screen.getByText("999,99")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Chargement")).not.toBeOnTheScreen();
+
+    await waitFor(LOADER_DELAY / 2);
+
+    expect(screen.getByText("Chargement…")).toBeOnTheScreen();
+    expect(screen.queryByText("Courses")).not.toBeOnTheScreen();
+  });
+
+  test("keeps the loaders long enough to avoid a flash", async () => {
+    jest.useFakeTimers();
+    const loading = { categories: [], summary: null, loading: true, error: null, reload: jest.fn() };
+    mockUseCategories.mockReturnValue(loading);
+    const { rerender } = await render(<Index />);
+    await waitFor(LOADER_DELAY);
+
+    mockUseCategories.mockReturnValue({ ...loading, categories, summary, loading: false });
+    await rerender(<Index />);
+
+    expect(screen.getByText("Chargement…")).toBeOnTheScreen();
+    expect(screen.queryByText("Courses")).not.toBeOnTheScreen();
+
+    await waitFor(LOADER_MIN_DURATION);
+
+    expect(screen.queryByText("Chargement…")).not.toBeOnTheScreen();
+    expect(screen.getByText("Courses")).toBeOnTheScreen();
   });
 
   test("shows the totals returned by the api", async () => {
@@ -67,6 +125,7 @@ describe("[integration] Index screen + useCategories", () => {
   });
 
   test("keeps showing the categories while reloading", async () => {
+    jest.useFakeTimers();
     mockUseCategories.mockReturnValue({
       categories,
       summary,
@@ -77,7 +136,32 @@ describe("[integration] Index screen + useCategories", () => {
 
     await render(<Index />);
 
+    await waitFor(LOADER_DELAY);
+
     expect(screen.getByText("Courses")).toBeOnTheScreen();
+    expect(screen.getByText("Mise à jour…")).toBeOnTheScreen();
+  });
+
+  test("keeps the cards and offers a retry when a refresh fails", async () => {
+    const user = userEvent.setup();
+    const reload = jest.fn();
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: describeError(new NetworkError()),
+      reload,
+    });
+
+    await render(<Index />);
+
+    expect(screen.getByText("Courses")).toBeOnTheScreen();
+    expect(screen.getByText("999,99")).toBeOnTheScreen();
+    expect(screen.queryByText("Données indisponibles")).not.toBeOnTheScreen();
+
+    await user.press(screen.getByText("Mise à jour impossible"));
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   test("shows the error and retries when pressing the button", async () => {
@@ -85,44 +169,46 @@ describe("[integration] Index screen + useCategories", () => {
     const reload = jest.fn();
     mockUseCategories.mockReturnValue({
       categories: [],
-      summary,
+      summary: null,
       loading: false,
-      error: "ressource introuvable",
+      error: describeError(new NetworkError()),
       reload,
     });
 
     await render(<Index />);
 
-    expect(screen.getByText("ressource introuvable")).toBeOnTheScreen();
+    expect(screen.getByText("Données indisponibles")).toBeOnTheScreen();
+    expect(screen.getByText("Impossible de joindre le serveur.")).toBeOnTheScreen();
+    expect(screen.getByText("Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
     expect(screen.queryByText("Catégories")).not.toBeOnTheScreen();
 
-    await user.press(screen.getByRole("button", { name: "Réessayer" }));
+    await user.press(screen.getByRole("button", { name: "↻ Réessayer" }));
 
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   test("displays the data of the selected month and follows the month switcher", async () => {
     const user = userEvent.setup();
-    mockUseCategories.mockImplementation((period) => {
-      const amount = period.month === 9 ? 5000 : 3000;
-      const month = period.month === 9 ? "2026-10" : "2026-11";
-
-      return {
-        categories: [
-          {
-            id: 1,
-            name: "Courses",
-            amount,
-            ratio: 1,
-            expenses: [{ id: 1, label: "Carrefour", amount, month }],
-          },
-        ],
-        summary: { month, expenses: amount, categories_expenses: amount },
-        loading: false,
-        error: null,
-        reload: jest.fn(),
-      };
+    const monthData = (month: string, amount: number) => ({
+      categories: [
+        {
+          id: 1,
+          name: "Courses",
+          amount,
+          ratio: 1,
+          expenses: [{ id: 1, label: "Carrefour", amount, month }],
+        },
+      ],
+      summary: { month, expenses: amount, categories_expenses: amount },
+      loading: false,
+      error: null,
+      reload: jest.fn(),
     });
+    const octoberData = monthData("2026-10", 5000);
+    const novemberData = monthData("2026-11", 3000);
+    mockUseCategories.mockImplementation((period) =>
+      period.month === 9 ? octoberData : novemberData,
+    );
 
     await render(<Index />);
 

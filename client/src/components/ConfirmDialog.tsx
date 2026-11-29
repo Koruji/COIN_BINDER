@@ -1,8 +1,10 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CoinLoader } from "@/components/CoinLoader";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 
 type ConfirmDialogProps = {
@@ -10,6 +12,7 @@ type ConfirmDialogProps = {
   title: string;
   message: string;
   confirmLabel: string;
+  busyLabel: string;
   busy?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -54,6 +57,8 @@ function createStyles(scale: number, colors: Palette) {
       minWidth: s(100),
       height: s(38),
       paddingHorizontal: s(14),
+      flexDirection: "row",
+      gap: s(8),
       alignItems: "center",
       justifyContent: "center",
       borderRadius: s(radii.small),
@@ -86,6 +91,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  busyLabel,
   busy = false,
   error,
   onConfirm,
@@ -94,6 +100,7 @@ export function ConfirmDialog({
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
+  const showBusy = useDelayedFlag(busy);
 
   function cancel() {
     if (!busy) onCancel();
@@ -116,7 +123,7 @@ export function ConfirmDialog({
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={cancel}
-              style={[styles.button, styles.cancel, busy && styles.disabled]}
+              style={[styles.button, styles.cancel, showBusy && styles.disabled]}
             >
               <Text style={styles.cancelText}>Annuler</Text>
             </Pressable>
@@ -125,13 +132,10 @@ export function ConfirmDialog({
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={onConfirm}
-              style={[styles.button, styles.confirm, busy && styles.disabled]}
+              style={[styles.button, styles.confirm]}
             >
-              {busy ? (
-                <ActivityIndicator color={colors.onColor} />
-              ) : (
-                <Text style={styles.confirmText}>{confirmLabel}</Text>
-              )}
+              {showBusy ? <CoinLoader size={28} /> : null}
+              <Text style={styles.confirmText}>{showBusy ? busyLabel : confirmLabel}</Text>
             </Pressable>
           </View>
         </View>

@@ -1,14 +1,24 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { createCategory } from "@/api/categories";
 import { Message } from "@/components/Message";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { validateCategoryLabel } from "@/utils/categories";
+import { AppError, describeError, errorDetail } from "@/utils/errors";
+
+export type CategoryFailure = {
+  label: string;
+  error: AppError;
+  retry: () => void;
+};
 
 type AddCategoryFormProps = {
   onCreated: () => void;
+  onPendingChange?: (label: string | null) => void;
+  onFailureChange?: (failure: CategoryFailure | null) => void;
   reservedLabel?: string;
   color?: string;
 };
@@ -57,7 +67,13 @@ function createStyles(scale: number, color: string, colors: Palette) {
   });
 }
 
-export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategoryFormProps) {
+export function AddCategoryForm({
+  onCreated,
+  onPendingChange,
+  onFailureChange,
+  reservedLabel,
+  color,
+}: AddCategoryFormProps) {
   const scale = useScale();
   const colors = useColors();
   const formColor = color ?? colors.categories;
@@ -67,11 +83,13 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
   );
   const [label, setLabel] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const showSubmitting = useDelayedFlag(submitting);
   const [error, setError] = useState<string | null>(null);
 
   function changeLabel(value: string) {
     setLabel(value);
     setError(null);
+    onFailureChange?.(null);
   }
 
   async function submit() {
@@ -87,14 +105,23 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
     }
     setSubmitting(true);
     setError(null);
+    onFailureChange?.(null);
+    onPendingChange?.(label.trim());
     try {
       await createCategory({ label: label.trim() });
       setLabel("");
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const failure = describeError(e);
+      if (failure.kind !== "input" && onFailureChange) {
+        onFailureChange({ label: label.trim(), error: failure, retry: submit });
+      } else {
+        setError(errorDetail(failure));
+      }
+      if (failure.kind === "timeout") onCreated();
     } finally {
       setSubmitting(false);
+      onPendingChange?.(null);
     }
   }
 
@@ -118,13 +145,9 @@ export function AddCategoryForm({ onCreated, reservedLabel, color }: AddCategory
         accessibilityState={{ disabled: submitting }}
         disabled={submitting}
         onPress={submit}
-        style={[styles.submit, submitting && styles.submitDisabled]}
+        style={[styles.submit, showSubmitting && styles.submitDisabled]}
       >
-        {submitting ? (
-          <ActivityIndicator color={colors.onColor} />
-        ) : (
-          <Text style={styles.submitLabel}>Ajouter</Text>
-        )}
+        <Text style={styles.submitLabel}>Ajouter</Text>
       </Pressable>
     </View>
   );

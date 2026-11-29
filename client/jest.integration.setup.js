@@ -31,5 +31,6 @@ jest.mock("react-native-reanimated", () => {
     },
     useAnimatedStyle: (updater) => updater(),
     withTiming: (target) => target,
+    withRepeat: (animation) => animation,
   };
 });

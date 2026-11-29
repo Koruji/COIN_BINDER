@@ -1,21 +1,33 @@
 import { BlurTargetView } from "expo-blur";
 import { ComponentRef, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
+import { DataUnavailable } from "@/components/DataUnavailable";
+import { ErrorPill } from "@/components/ErrorPill";
 import { Header } from "@/components/Header";
+import { HomeSkeleton } from "@/components/HomeSkeleton";
+import { LoadingPill } from "@/components/LoadingPill";
 import { ManageCategories } from "@/components/ManageCategories";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
-import { fonts, useColors } from "@/constants/theme";
+import { useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
+import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
+import { CategoryRow } from "@/types/categories";
+import { MonthSummary } from "@/types/summary";
 import { formatAmount } from "@/utils/amount";
 import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
 import { filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
+
+type ShownMonth = {
+  categories: CategoryRow[];
+  summary: MonthSummary;
+};
 
 export default function Index() {
   const colors = useColors();
@@ -27,9 +39,25 @@ export default function Index() {
   const [period, setPeriod] = useState({ month: 9, year: 2026 });
   const { categories, summary, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
+  const initialLoading = loading && summary === null;
+  const showSkeleton = useDelayedFlag(initialLoading, LOADER_MIN_DURATION);
+  const showPill = useDelayedFlag(loading, LOADER_MIN_DURATION);
+  const [lastMonth, setLastMonth] = useState<ShownMonth | null>(null);
+  if (summary && lastMonth?.summary !== summary) {
+    setLastMonth({ categories: periodCategories, summary });
+  }
+  const shownMonth = summary ? { categories: periodCategories, summary } : lastMonth;
   const dialogCategory = periodCategories.find((category) => category.id === dialogCategoryId);
-  const mandatoryCategory = findMandatoryCategory(periodCategories);
-  const otherCategories = periodCategories.filter((category) => !isMandatoryCategory(category.name));
+  const shownCategories = shownMonth?.categories ?? [];
+  const mandatoryCategory = findMandatoryCategory(shownCategories);
+  const otherCategories = shownCategories.filter((category) => !isMandatoryCategory(category.name));
+
+  function headerExpenses() {
+    if (showSkeleton) return null;
+    if (summary) return formatAmount(summary.expenses);
+    if (error) return "—";
+    return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
+  }
 
   return (
     <View style={styles.root}>
@@ -56,7 +84,7 @@ export default function Index() {
                 year={period.year}
                 remaining="1040, 61"
                 savings="100, 00"
-                expenses={summary ? formatAmount(summary.expenses) : "…"}
+                expenses={headerExpenses()}
                 onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
                 onNextMonth={() => setPeriod(shiftMonth(period, 1))}
               />
@@ -71,31 +99,35 @@ export default function Index() {
                 },
               ]}
             >
-              {error ? (
-                <View style={styles.feedback}>
-                  <Text style={[styles.feedbackText, { color: colors.text }]}>{error}</Text>
-                  <Pressable accessibilityRole="button" onPress={reload}>
-                    <Text style={[styles.retry, { color: colors.text }]}>Réessayer</Text>
-                  </Pressable>
-                </View>
-              ) : loading && categories.length === 0 ? (
-                <ActivityIndicator color={colors.text} />
-              ) : (
-                <>
+              {showSkeleton ? (
+                <HomeSkeleton />
+              ) : error && !summary ? (
+                <DataUnavailable error={error} onRetry={reload} />
+              ) : shownMonth ? (
+                <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
                   <MandatoryCard
                     expenses={mandatoryCategory?.expenses ?? []}
                     total={mandatoryCategory?.amount ?? 0}
                   />
                   <CategoriesCard
                     categories={otherCategories}
-                    total={summary?.categories_expenses ?? 0}
+                    total={shownMonth.summary.categories_expenses}
                     onManageExpenses={(category) => setDialogCategoryId(category.id)}
                     onManageCategories={() => setManageCategoriesOpen(true)}
                   />
-                </>
-              )}
+                </View>
+              ) : null}
             </View>
           </ScrollView>
+          {showPill ? (
+            <LoadingPill text={showSkeleton || !shownMonth ? "Chargement…" : "Mise à jour…"} />
+          ) : error && summary ? (
+            <ErrorPill
+              text="Mise à jour impossible"
+              actionLabel={error.kind === "missing" ? "Actualiser" : "Réessayer"}
+              onAction={reload}
+            />
+          ) : null}
         </View>
       </BlurTargetView>
 
@@ -136,19 +168,10 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
   },
-  feedback: {
+  cards: {
+    alignSelf: "stretch",
     alignItems: "center",
-    gap: 12,
-  },
-  feedbackText: {
-    fontFamily: fonts.monoRegular,
-    fontSize: 14,
-    textAlign: "center",
-  },
-  retry: {
-    fontFamily: fonts.monoSemiBold,
-    fontSize: 14,
-    textDecorationLine: "underline",
+    gap: 24,
   },
   body: {
     flex: 1,

@@ -2,6 +2,8 @@ import { render, screen, userEvent } from "@testing-library/react-native";
 
 import { Header } from "../Header";
 
+jest.mock("@/components/SkeletonBar", () => ({ SkeletonBar: () => null }));
+
 const defaultProps = {
   userName: "Koruji",
   month: 9,
