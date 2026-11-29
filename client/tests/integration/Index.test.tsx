@@ -1,9 +1,11 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import Index from "@/app/index";
+import { NetworkError } from "@/api/errors";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_DELAY, LOADER_MIN_DURATION } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
+import { describeError } from "@/utils/errors";
 
 jest.mock("@/hooks/useCategories");
 jest.mock("react-native-safe-area-context", () => ({
@@ -140,23 +142,47 @@ describe("[integration] Index screen + useCategories", () => {
     expect(screen.getByText("Mise à jour…")).toBeOnTheScreen();
   });
 
-  test("shows the error and retries when pressing the button", async () => {
+  test("keeps the cards and offers a retry when a refresh fails", async () => {
     const user = userEvent.setup();
     const reload = jest.fn();
     mockUseCategories.mockReturnValue({
-      categories: [],
+      categories,
       summary,
       loading: false,
-      error: "ressource introuvable",
+      error: describeError(new NetworkError()),
       reload,
     });
 
     await render(<Index />);
 
-    expect(screen.getByText("ressource introuvable")).toBeOnTheScreen();
+    expect(screen.getByText("Courses")).toBeOnTheScreen();
+    expect(screen.getByText("999,99")).toBeOnTheScreen();
+    expect(screen.queryByText("Données indisponibles")).not.toBeOnTheScreen();
+
+    await user.press(screen.getByText("Mise à jour impossible"));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test("shows the error and retries when pressing the button", async () => {
+    const user = userEvent.setup();
+    const reload = jest.fn();
+    mockUseCategories.mockReturnValue({
+      categories: [],
+      summary: null,
+      loading: false,
+      error: describeError(new NetworkError()),
+      reload,
+    });
+
+    await render(<Index />);
+
+    expect(screen.getByText("Données indisponibles")).toBeOnTheScreen();
+    expect(screen.getByText("Impossible de joindre le serveur.")).toBeOnTheScreen();
+    expect(screen.getByText("Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
     expect(screen.queryByText("Catégories")).not.toBeOnTheScreen();
 
-    await user.press(screen.getByRole("button", { name: "Réessayer" }));
+    await user.press(screen.getByRole("button", { name: "↻ Réessayer" }));
 
     expect(reload).toHaveBeenCalledTimes(1);
   });

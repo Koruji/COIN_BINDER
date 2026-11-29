@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 
 import { createCategory } from "@/api/categories";
+import { ApiError, NetworkError } from "@/api/errors";
 import { AddCategoryForm } from "@/components/AddCategoryForm";
 
 jest.mock("@/api/categories");
@@ -58,13 +59,24 @@ describe("[integration] AddCategoryForm", () => {
   test("shows the api error and does not call onCreated when the creation fails", async () => {
     const user = userEvent.setup();
     const onCreated = jest.fn();
-    mockCreateCategory.mockRejectedValue(new Error("Failed to fetch"));
+    mockCreateCategory.mockRejectedValue(new ApiError(409, "Une catégorie porte déjà ce nom"));
     await render(<AddCategoryForm onCreated={onCreated} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Loisirs");
     await user.press(screen.getByRole("button", { name: "Ajouter" }));
 
-    expect(screen.getByText("Failed to fetch")).toBeOnTheScreen();
+    expect(screen.getByText("Une catégorie porte déjà ce nom")).toBeOnTheScreen();
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  test("explains that the server cannot be reached", async () => {
+    const user = userEvent.setup();
+    mockCreateCategory.mockRejectedValue(new NetworkError());
+    await render(<AddCategoryForm onCreated={jest.fn()} />);
+
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Loisirs");
+    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+
+    expect(screen.getByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
   });
 });

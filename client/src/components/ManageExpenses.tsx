@@ -15,6 +15,7 @@ import { ExpenseRow } from "@/types/expenses";
 import { formatAmount } from "@/utils/amount";
 import { formatExpenseCount } from "@/utils/categories";
 import { blend } from "@/utils/color";
+import { actionErrorMessage, AppError, describeError, retryLabel } from "@/utils/errors";
 import { formatPeriod, Period, toIsoMonth } from "@/utils/period";
 
 type ManageExpensesProps = {
@@ -126,7 +127,7 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
   const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const showAdding = useDelayedFlag(adding !== null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
 
   function askDelete(expense: ExpenseRow) {
     setError(null);
@@ -135,6 +136,11 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
 
   async function confirmDelete() {
     if (!pending || deleting) return;
+    if (error?.kind === "missing") {
+      setPending(null);
+      onChanged();
+      return;
+    }
     setDeleting(true);
     setError(null);
     try {
@@ -142,7 +148,9 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
       setPending(null);
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const failure = describeError(e);
+      setError(failure);
+      if (failure.kind === "timeout") onChanged();
     } finally {
       setDeleting(false);
     }
@@ -214,10 +222,14 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
             ? `La dépense « ${pending.label} » de ${formatAmount(pending.amount)} sera définitivement supprimée.`
             : ""
         }
-        confirmLabel="Supprimer"
+        confirmLabel={retryLabel(error, "Supprimer")}
         busyLabel="Suppression…"
         busy={deleting}
-        error={error}
+        error={
+          error
+            ? actionErrorMessage(error, "Suppression impossible.", "Suppression non confirmée.")
+            : null
+        }
         onConfirm={confirmDelete}
         onCancel={() => setPending(null)}
       />

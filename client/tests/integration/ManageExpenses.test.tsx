@@ -1,5 +1,6 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 
+import { ApiError, NetworkError } from "@/api/errors";
 import { createExpense, deleteExpense } from "@/api/expenses";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { LOADER_DELAY } from "@/hooks/useDelayedFlag";
@@ -150,14 +151,30 @@ describe("[integration] ManageExpenses", () => {
   test("keeps the confirmation open with the error when the deletion fails", async () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
-    mockDeleteExpense.mockRejectedValue(new Error("Failed to fetch"));
+    mockDeleteExpense.mockRejectedValue(new NetworkError());
     await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
 
-    expect(screen.getByText("Failed to fetch")).toBeOnTheScreen();
+    expect(screen.getByText("Suppression impossible. Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "↻ Réessayer" })).toBeOnTheScreen();
     expect(screen.getByText(warning)).toBeOnTheScreen();
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  test("closes the confirmation and refreshes when the expense no longer exists", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockDeleteExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
+    await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
+    await user.press(screen.getByRole("button", { name: "Supprimer" }));
+    await user.press(screen.getByRole("button", { name: "Actualiser" }));
+
+    expect(mockDeleteExpense).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(warning)).not.toBeOnTheScreen();
   });
 });

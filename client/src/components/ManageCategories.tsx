@@ -1,11 +1,13 @@
+import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { createCategory, deleteCategory } from "@/api/categories";
 import { updateExpense } from "@/api/expenses";
-import { AddCategoryForm } from "@/components/AddCategoryForm";
+import { AddCategoryForm, CategoryFailure } from "@/components/AddCategoryForm";
 import { CoinLoader } from "@/components/CoinLoader";
 import { Message } from "@/components/Message";
+import { icons } from "@/constants/icons";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -16,6 +18,13 @@ import {
   isMandatoryCategory,
   MANDATORY_CATEGORY,
 } from "@/utils/categories";
+import {
+  actionErrorMessage,
+  AppError,
+  describeError,
+  errorDetail,
+  retryLabel,
+} from "@/utils/errors";
 import { isInPeriod, Period } from "@/utils/period";
 
 type ManageCategoriesProps = {
@@ -25,6 +34,16 @@ type ManageCategoriesProps = {
 };
 
 type Running = "move" | "delete" | number;
+
+type Failure = {
+  kind: Running;
+  error: AppError;
+};
+
+function rowFailureLabel(error: AppError) {
+  const status = error.kind === "timeout" ? "Non confirmé" : "Échec";
+  return `${status} · ${error.kind === "missing" ? "Actualiser" : "Réessayer"}`;
+}
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -62,6 +81,19 @@ function createStyles(scale: number, colors: Palette) {
       borderWidth: 1,
       borderStyle: "dashed",
       borderColor: colors.categories,
+    },
+    failedRow: {
+      borderColor: colors.danger,
+    },
+    failedText: {
+      color: colors.danger,
+    },
+    retryText: {
+      textDecorationLine: "underline",
+    },
+    alertIcon: {
+      width: s(14),
+      height: s(14),
     },
     rowInfo: {
       flex: 1,
@@ -133,7 +165,8 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
   const [pending, setPending] = useState<CategoryRow | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [addFailure, setAddFailure] = useState<CategoryFailure | null>(null);
   const busy = running !== null;
   const showBusy = useDelayedFlag(busy);
   const shownRunning = showBusy ? running : null;
@@ -144,20 +177,33 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
 
   async function run(kind: Running, action: () => Promise<void>) {
     setRunning(kind);
-    setError(null);
+    setFailure(null);
+    setAddFailure(null);
     try {
       await action();
       setPending(null);
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const error = describeError(e);
+      setFailure({ kind, error });
+      if (kind === "move" || error.kind === "timeout") onChanged();
     } finally {
       setRunning(null);
     }
   }
 
+  function refresh() {
+    setPending(null);
+    setFailure(null);
+    onChanged();
+  }
+
   function askDelete(category: CategoryRow) {
-    setError(null);
+    if (failure?.kind === category.id && failure.error.kind === "missing") {
+      refresh();
+      return;
+    }
+    setFailure(null);
     if (category.expenses.length === 0) {
       run(category.id, () => deleteCategory(category.id));
       return;
@@ -187,6 +233,26 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
     return run("delete", () => deleteCategory(category.id));
   }
 
+  const choiceError = failure && typeof failure.kind !== "number" ? failure : null;
+  const failedCategory = manageable.find((category) => category.id === failure?.kind);
+
+  function changePending(label: string | null) {
+    setAdding(label);
+    if (label !== null) setFailure(null);
+  }
+
+  function choose(kind: "move" | "delete", action: () => void) {
+    if (choiceError?.kind === kind && choiceError.error.kind === "missing") {
+      refresh();
+      return;
+    }
+    action();
+  }
+
+  function choiceLabel(kind: "move" | "delete", label: string, retry: string) {
+    return retryLabel(choiceError?.kind === kind ? choiceError.error : null, label, retry);
+  }
+
   if (pending) {
     return (
       <View style={styles.confirm}>
@@ -207,26 +273,46 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
         <Pressable
           accessibilityRole="button"
           disabled={busy}
-          onPress={() => moveAndDelete(pending)}
+          onPress={() => choose("move", () => moveAndDelete(pending))}
           style={styles.choice}
         >
           {shownRunning === "move" ? <CoinLoader size={28} /> : null}
           <Text style={styles.choiceText}>
-            {shownRunning === "move" ? "Déplacement…" : `Déplacer vers ${MANDATORY_CATEGORY}`}
+            {shownRunning === "move"
+              ? "Déplacement…"
+              : choiceLabel("move", `Déplacer vers ${MANDATORY_CATEGORY}`, "Réessayer le déplacement")}
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           disabled={busy}
-          onPress={() => removeWithExpenses(pending)}
+          onPress={() => choose("delete", () => removeWithExpenses(pending))}
           style={[styles.choice, styles.choiceDanger]}
         >
           {shownRunning === "delete" ? <CoinLoader size={28} /> : null}
           <Text style={styles.choiceText}>
-            {shownRunning === "delete" ? "Suppression…" : "Supprimer les dépenses"}
+            {shownRunning === "delete"
+              ? "Suppression…"
+              : choiceLabel("delete", "Supprimer les dépenses", "Réessayer la suppression")}
           </Text>
         </Pressable>
-        {error ? <Message text={error} /> : null}
+        {choiceError ? (
+          <Message
+            text={
+              choiceError.kind === "move"
+                ? actionErrorMessage(
+                    choiceError.error,
+                    "Déplacement non terminé : une partie des dépenses a pu être déplacée.",
+                    "Déplacement non confirmé.",
+                  )
+                : actionErrorMessage(
+                    choiceError.error,
+                    "Suppression impossible.",
+                    "Suppression non confirmée.",
+                  )
+            }
+          />
+        ) : null}
       </View>
     );
   }
@@ -235,13 +321,14 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
     <View style={styles.container}>
       <AddCategoryForm
         onCreated={onChanged}
-        onPendingChange={setAdding}
+        onPendingChange={changePending}
+        onFailureChange={setAddFailure}
         reservedLabel={MANDATORY_CATEGORY}
       />
       <Text style={styles.section}>Catégories existantes</Text>
       <View style={styles.rows}>
         {manageable.length === 0 ? (
-          !showAdding ? (
+          !showAdding && !addFailure ? (
             <Text style={styles.empty}>Aucune catégorie à gérer</Text>
           ) : null
         ) : (
@@ -254,7 +341,11 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Supprimer ${category.name}`}
+                  accessibilityLabel={
+                    failure?.kind === category.id && failure.error.kind !== "input"
+                      ? `${rowFailureLabel(failure.error)} : ${category.name}`
+                      : `Supprimer ${category.name}`
+                  }
                   disabled={busy}
                   onPress={() => askDelete(category)}
                   hitSlop={8}
@@ -263,6 +354,13 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
                     <View style={styles.deleting}>
                       <CoinLoader size={22} />
                       <Text style={styles.deleteText}>Suppression…</Text>
+                    </View>
+                  ) : failure?.kind === category.id && failure.error.kind !== "input" ? (
+                    <View style={styles.deleting}>
+                      <Image source={icons.alert} tintColor={colors.danger} style={styles.alertIcon} />
+                      <Text style={[styles.deleteText, styles.retryText]}>
+                        {rowFailureLabel(failure.error)}
+                      </Text>
                     </View>
                   ) : (
                     <Text style={[styles.deleteText, showBusy && styles.deleteDisabled]}>
@@ -283,8 +381,27 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
             <CoinLoader />
           </View>
         ) : null}
+        {addFailure ? (
+          <View style={[styles.row, styles.pendingRow, styles.failedRow]}>
+            <View style={styles.rowInfo}>
+              <Text style={styles.name}>{addFailure.label}</Text>
+              <Text style={[styles.count, styles.failedText]}>
+                {addFailure.error.kind === "timeout" ? "Ajout non confirmé" : "Échec de l’ajout"}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Réessayer l’ajout de ${addFailure.label}`}
+              onPress={addFailure.retry}
+              hitSlop={8}
+            >
+              <Text style={[styles.deleteText, styles.retryText]}>Réessayer</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
-      {error ? <Message text={error} /> : null}
+      {addFailure ? <Message text={errorDetail(addFailure.error)} /> : null}
+      {failure && failedCategory ? <Message text={errorDetail(failure.error)} /> : null}
     </View>
   );
 }

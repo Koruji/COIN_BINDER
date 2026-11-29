@@ -10,6 +10,7 @@ import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { parseAmount } from "@/utils/amount";
 import { blend } from "@/utils/color";
+import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
 
 type AddExpenseFormProps = {
   categoryId: number;
@@ -61,6 +62,14 @@ function createStyles(scale: number, colors: Palette) {
     submitDisabled: {
       opacity: 0.5,
     },
+    submitRetry: {
+      backgroundColor: colors.danger,
+    },
+    retryIcon: {
+      color: colors.onColor,
+      fontFamily: fonts.monoBold,
+      fontSize: s(18),
+    },
     submitIcon: {
       width: s(20),
       height: s(20),
@@ -82,7 +91,8 @@ export function AddExpenseForm({
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const showSubmitting = useDelayedFlag(submitting);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
+  const retrying = error !== null && error.kind !== "input";
 
   function changeLabel(value: string) {
     setLabel(value);
@@ -97,12 +107,12 @@ export function AddExpenseForm({
   async function submit() {
     if (submitting) return;
     if (label.trim() === "") {
-      setError("Le libellé est obligatoire");
+      setError(inputError("Le libellé est obligatoire"));
       return;
     }
     const parsed = parseAmount(amount);
     if (parsed.error !== null) {
-      setError(parsed.error);
+      setError(inputError(parsed.error));
       return;
     }
     setSubmitting(true);
@@ -119,7 +129,9 @@ export function AddExpenseForm({
       setAmount("");
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const failure = describeError(e);
+      setError(failure);
+      if (failure.kind === "timeout") onCreated();
     } finally {
       setSubmitting(false);
       onPendingChange?.(null);
@@ -157,16 +169,26 @@ export function AddExpenseForm({
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ajouter la dépense"
+          accessibilityLabel={retrying ? "Réessayer l’ajout de la dépense" : "Ajouter la dépense"}
           accessibilityState={{ disabled: submitting }}
           disabled={submitting}
           onPress={submit}
-          style={[styles.submit, showSubmitting && styles.submitDisabled]}
+          style={[
+            styles.submit,
+            retrying && styles.submitRetry,
+            showSubmitting && styles.submitDisabled,
+          ]}
         >
-          <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
+          {retrying ? (
+            <Text style={styles.retryIcon}>↻</Text>
+          ) : (
+            <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
+          )}
         </Pressable>
       </View>
-      {error ? <Message text={error} /> : null}
+      {error ? (
+        <Message text={actionErrorMessage(error, "Dépense non ajoutée.", "Ajout non confirmé.")} />
+      ) : null}
     </View>
   );
 }

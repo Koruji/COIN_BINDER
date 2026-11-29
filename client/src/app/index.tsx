@@ -1,17 +1,19 @@
 import { BlurTargetView } from "expo-blur";
 import { ComponentRef, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
 import { CategoriesCard } from "@/components/CategoriesCard";
+import { DataUnavailable } from "@/components/DataUnavailable";
+import { ErrorPill } from "@/components/ErrorPill";
 import { Header } from "@/components/Header";
 import { HomeSkeleton } from "@/components/HomeSkeleton";
 import { LoadingPill } from "@/components/LoadingPill";
 import { ManageCategories } from "@/components/ManageCategories";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
-import { fonts, useColors } from "@/constants/theme";
+import { useColors } from "@/constants/theme";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -51,8 +53,9 @@ export default function Index() {
   const otherCategories = shownCategories.filter((category) => !isMandatoryCategory(category.name));
 
   function headerExpenses() {
-    if (error) return "…";
     if (showSkeleton) return null;
+    if (summary) return formatAmount(summary.expenses);
+    if (error) return "—";
     return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
   }
 
@@ -96,15 +99,10 @@ export default function Index() {
                 },
               ]}
             >
-              {error ? (
-                <View style={styles.feedback}>
-                  <Text style={[styles.feedbackText, { color: colors.text }]}>{error}</Text>
-                  <Pressable accessibilityRole="button" onPress={reload}>
-                    <Text style={[styles.retry, { color: colors.text }]}>Réessayer</Text>
-                  </Pressable>
-                </View>
-              ) : showSkeleton ? (
+              {showSkeleton ? (
                 <HomeSkeleton />
+              ) : error && !summary ? (
+                <DataUnavailable error={error} onRetry={reload} />
               ) : shownMonth ? (
                 <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
                   <MandatoryCard
@@ -123,6 +121,12 @@ export default function Index() {
           </ScrollView>
           {showPill ? (
             <LoadingPill text={showSkeleton || !shownMonth ? "Chargement…" : "Mise à jour…"} />
+          ) : error && summary ? (
+            <ErrorPill
+              text="Mise à jour impossible"
+              actionLabel={error.kind === "missing" ? "Actualiser" : "Réessayer"}
+              onAction={reload}
+            />
           ) : null}
         </View>
       </BlurTargetView>
@@ -163,20 +167,6 @@ const styles = StyleSheet.create({
   headerBand: {
     width: "100%",
     alignItems: "center",
-  },
-  feedback: {
-    alignItems: "center",
-    gap: 12,
-  },
-  feedbackText: {
-    fontFamily: fonts.monoRegular,
-    fontSize: 14,
-    textAlign: "center",
-  },
-  retry: {
-    fontFamily: fonts.monoSemiBold,
-    fontSize: 14,
-    textDecorationLine: "underline",
   },
   cards: {
     alignSelf: "stretch",

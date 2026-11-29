@@ -6,6 +6,7 @@ import { getSummary } from "@/api/summary";
 import { toCategoryRow } from "@/mappers/categories";
 import { CategoryRow } from "@/types/categories";
 import { MonthSummary } from "@/types/summary";
+import { AppError, describeError } from "@/utils/errors";
 import { Period, toIsoMonth } from "@/utils/period";
 
 type MonthData = {
@@ -16,7 +17,7 @@ type MonthData = {
 
 type Failure = {
   month: string;
-  message: string;
+  error: AppError;
 };
 
 const NO_CATEGORIES: CategoryRow[] = [];
@@ -49,7 +50,7 @@ export function useCategories(period: Period) {
         }
       } catch (e) {
         if (!cancelled) {
-          setFailure({ month, message: e instanceof Error ? e.message : "Unknown error" });
+          setFailure({ month, error: describeError(e) });
         }
       } finally {
         if (!cancelled) {
@@ -67,17 +68,16 @@ export function useCategories(period: Period) {
 
   const reload = useCallback(() => {
     setLoading(true);
-    setFailure(null);
     setReloadCount((count) => count + 1);
   }, []);
 
   const current = data?.month === month ? data : null;
-  const error = failure?.month === month ? failure.message : null;
+  const error = failure?.month === month ? failure.error : null;
 
   return {
     categories: current?.categories ?? NO_CATEGORIES,
     summary: current?.summary ?? null,
-    loading: error === null && (loading || current === null),
+    loading: loading || (current === null && error === null),
     error,
     reload,
   };

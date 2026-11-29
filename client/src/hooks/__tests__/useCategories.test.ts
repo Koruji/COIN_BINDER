@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import { getCategories } from "@/api/categories";
 import { getExpensesByCategory } from "@/api/expenses";
+import { NetworkError } from "@/api/errors";
 import { getSummary } from "@/api/summary";
 import { MonthlyCategory } from "@/types/categories";
 import { Expense } from "@/types/expenses";
@@ -83,31 +84,31 @@ describe("useCategories", () => {
     expect(mockGetSummary).toHaveBeenCalledWith("2026-10");
   });
 
-  it("exposes the error message when the API fails", async () => {
-    mockGetCategories.mockRejectedValue(new Error("boom"));
+  it("exposes the described error when the API fails", async () => {
+    mockGetCategories.mockRejectedValue(new NetworkError());
 
     const { result } = await renderHook(() => useCategories(october));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBe("boom");
+    expect(result.current.error?.kind).toBe("offline");
     expect(result.current.categories).toEqual([]);
   });
 
-  it("falls back to a generic message for non-Error rejections", async () => {
+  it("falls back to a server error for unknown rejections", async () => {
     mockGetCategories.mockRejectedValue("nope");
 
     const { result } = await renderHook(() => useCategories(october));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBe("Unknown error");
+    expect(result.current.error?.kind).toBe("server");
   });
 
   it("reloads the data and clears a previous error", async () => {
     mockGetCategories.mockRejectedValueOnce(new Error("boom"));
     const { result } = await renderHook(() => useCategories(october));
-    await waitFor(() => expect(result.current.error).toBe("boom"));
+    await waitFor(() => expect(result.current.error?.kind).toBe("server"));
 
     mockGetCategories.mockResolvedValue([makeCategory(1, "Courses")]);
     mockGetExpenses.mockResolvedValue([]);
@@ -118,6 +119,29 @@ describe("useCategories", () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.categories).toEqual([{ id: 1, name: "Courses", amount: 0, ratio: 0, expenses: [] }]);
+  });
+
+  it("keeps the data and the error until the retry answers", async () => {
+    mockGetCategories.mockResolvedValueOnce([makeCategory(1, "Courses")]);
+    mockGetExpenses.mockResolvedValue([]);
+    const { result } = await renderHook(() => useCategories(october));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    mockGetCategories.mockRejectedValueOnce(new NetworkError());
+    await act(async () => {
+      result.current.reload();
+    });
+
+    expect(result.current.error?.kind).toBe("offline");
+    expect(result.current.categories).toHaveLength(1);
+
+    mockGetCategories.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => {
+      result.current.reload();
+    });
+
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error?.kind).toBe("offline");
   });
 
   it("switches back to loading while reloading", async () => {

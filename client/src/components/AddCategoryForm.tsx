@@ -7,10 +7,18 @@ import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { validateCategoryLabel } from "@/utils/categories";
+import { AppError, describeError, errorDetail } from "@/utils/errors";
+
+export type CategoryFailure = {
+  label: string;
+  error: AppError;
+  retry: () => void;
+};
 
 type AddCategoryFormProps = {
   onCreated: () => void;
   onPendingChange?: (label: string | null) => void;
+  onFailureChange?: (failure: CategoryFailure | null) => void;
   reservedLabel?: string;
   color?: string;
 };
@@ -62,6 +70,7 @@ function createStyles(scale: number, color: string, colors: Palette) {
 export function AddCategoryForm({
   onCreated,
   onPendingChange,
+  onFailureChange,
   reservedLabel,
   color,
 }: AddCategoryFormProps) {
@@ -80,6 +89,7 @@ export function AddCategoryForm({
   function changeLabel(value: string) {
     setLabel(value);
     setError(null);
+    onFailureChange?.(null);
   }
 
   async function submit() {
@@ -95,13 +105,20 @@ export function AddCategoryForm({
     }
     setSubmitting(true);
     setError(null);
+    onFailureChange?.(null);
     onPendingChange?.(label.trim());
     try {
       await createCategory({ label: label.trim() });
       setLabel("");
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      const failure = describeError(e);
+      if (failure.kind !== "input" && onFailureChange) {
+        onFailureChange({ label: label.trim(), error: failure, retry: submit });
+      } else {
+        setError(errorDetail(failure));
+      }
+      if (failure.kind === "timeout") onCreated();
     } finally {
       setSubmitting(false);
       onPendingChange?.(null);

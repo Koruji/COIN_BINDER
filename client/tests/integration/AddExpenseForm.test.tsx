@@ -1,5 +1,6 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 
+import { ApiError, NetworkError, TimeoutError } from "@/api/errors";
 import { createExpense } from "@/api/expenses";
 import { AddExpenseForm } from "@/components/AddExpenseForm";
 
@@ -66,7 +67,7 @@ describe("[integration] AddExpenseForm", () => {
 
   test("shows the api error and keeps the input when the creation fails", async () => {
     const onCreated = jest.fn();
-    mockCreateExpense.mockRejectedValue(new Error("Catégorie inconnue"));
+    mockCreateExpense.mockRejectedValue(new ApiError(400, "Catégorie inconnue"));
     await render(<AddExpenseForm categoryId={2} month="2026-11" onCreated={onCreated} />);
 
     await fill("Courses", "13,49");
@@ -75,5 +76,32 @@ describe("[integration] AddExpenseForm", () => {
     expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("Courses");
     expect(screen.getByLabelText("Montant de la dépense")).toHaveDisplayValue("13,49");
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  test("turns the add button into a retry button when the server cannot be reached", async () => {
+    const onCreated = jest.fn();
+    mockCreateExpense.mockRejectedValueOnce(new NetworkError());
+    mockCreateExpense.mockResolvedValue({} as never);
+    await render(<AddExpenseForm categoryId={2} month="2026-11" onCreated={onCreated} />);
+    const user = await fill("Courses", "13,49");
+
+    expect(screen.getByText("Dépense non ajoutée. Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Réessayer l’ajout de la dépense" }));
+
+    expect(mockCreateExpense).toHaveBeenCalledTimes(2);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Ajouter la dépense" })).toBeOnTheScreen();
+  });
+
+  test("reloads the data and asks to check the list after a timeout", async () => {
+    const onCreated = jest.fn();
+    mockCreateExpense.mockRejectedValue(new TimeoutError());
+    await render(<AddExpenseForm categoryId={2} month="2026-11" onCreated={onCreated} />);
+
+    await fill("Courses", "13,49");
+
+    expect(screen.getByText(/^Ajout non confirmé.+Vérifie la liste avant de réessayer.$/)).toBeOnTheScreen();
+    expect(onCreated).toHaveBeenCalledTimes(1);
   });
 });

@@ -180,6 +180,30 @@ Un chargement de moins d'une seconde n'affiche aucun indicateur, pour éviter le
 | Suppression d'une catégorie vide | « Suppression… » sur la ligne concernée |
 | Catégorie avec dépenses : déplacer ou supprimer | « Déplacement… » ou « Suppression… » dans le bouton choisi |
 
+## Erreurs
+
+Les messages sont construits dans [`errors.ts`](client/src/utils/errors.ts) : la cause, puis un conseil. Chaque requête est abandonnée après 10 s sans réponse ([`request.ts`](client/src/api/request.ts)).
+
+| Cause | Message |
+|---|---|
+| Serveur injoignable | Impossible de joindre le serveur. Vérifie ta connexion puis réessaie. |
+| Pas de réponse en 10 s | Le serveur met trop de temps à répondre. |
+| Erreur interne | Le serveur a rencontré un problème. Réessaie dans quelques instants. |
+| Élément introuvable | Cet élément n’existe plus. Actualise pour voir les données à jour. |
+| Saisie refusée (nom déjà pris, montant invalide…) | Message de l'API, sans bouton de relance |
+
+Après un délai dépassé, l'action a pu être enregistrée : l'application recharge les données, annonce un résultat « non confirmé » et demande de vérifier la liste avant de réessayer. Pour un élément introuvable, « Réessayer » devient « Actualiser ».
+
+| Situation | Affichage |
+|---|---|
+| Premier chargement ou changement de mois impossible | Classeur « Données indisponibles » avec « Réessayer » |
+| Rechargement impossible après une modification | Données conservées et pastille rouge « Mise à jour impossible » |
+| Ajout d'une dépense impossible | Message et bouton d'ajout transformé en relance, saisie conservée |
+| Suppression d'une dépense impossible | Message dans la confirmation et bouton « Réessayer » |
+| Ajout d'une catégorie impossible | Ligne en échec avec « Réessayer » |
+| Suppression d'une catégorie vide impossible | « Échec · Réessayer » sur la ligne |
+| Déplacement ou suppression d'une catégorie impossible | Message et « Réessayer » sur le bouton choisi |
+
 ## Tests
 
 ```bash
