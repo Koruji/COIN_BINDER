@@ -8,8 +8,8 @@ import {
   SpaceGrotesk_700Bold,
 } from "@expo-google-fonts/space-grotesk";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
 
+import { AppTabs } from "@/components/AppTabs";
 import { LaunchScreen } from "@/components/LaunchScreen";
 
 export default function RootLayout() {
@@ -25,5 +25,5 @@ export default function RootLayout() {
     return <LaunchScreen />;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <AppTabs hasHousehold={false} />;
 }

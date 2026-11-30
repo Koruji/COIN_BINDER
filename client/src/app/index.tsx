@@ -95,7 +95,7 @@ export default function Index() {
                 {
                   paddingLeft: insets.left + 14,
                   paddingRight: insets.right + 14,
-                  paddingBottom: insets.bottom + 24,
+                  paddingBottom: 24,
                 },
               ]}
             >

@@ -12,6 +12,9 @@ export type Palette = {
   income: string;
   refunds: string;
   danger: string;
+  tab: string;
+  tabIcon: string;
+  tabActiveIcon: string;
 };
 
 export const radii = {
@@ -33,6 +36,9 @@ export const darkColors: Palette = {
   income: "#8DB5A0",
   refunds: "#6F9A87",
   danger: "#E0786C",
+  tab: "#5E5343",
+  tabIcon: "#C9B89B",
+  tabActiveIcon: "#2E2618",
 };
 
 export const lightColors: Palette = {
@@ -49,6 +55,9 @@ export const lightColors: Palette = {
   income: "#2F5F4B",
   refunds: "#8DB5A0",
   danger: "#B5473F",
+  tab: "#A3947A",
+  tabIcon: "#C9B89B",
+  tabActiveIcon: "#C9B89B",
 };
 
 export const DEFAULT_SCHEME: "light" | "dark" = "light";
