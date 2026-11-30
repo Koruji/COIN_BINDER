@@ -10,6 +10,10 @@ const MONTH_NAMES = [
     "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE",
 ];
 
+export function currentPeriod(now: Date = new Date()): Period {
+    return { month: now.getMonth(), year: now.getFullYear() };
+}
+
 export function formatPeriod(period: Period): string {
     return `${MONTH_NAMES[period.month]} ${period.year}`;
 }

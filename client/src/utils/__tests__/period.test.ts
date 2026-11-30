@@ -1,5 +1,15 @@
 import { CategoryRow } from "@/types/categories";
-import { filterByPeriod, formatPeriod, isInPeriod, toIsoMonth } from "../period";
+import { currentPeriod, filterByPeriod, formatPeriod, isInPeriod, toIsoMonth } from "../period";
+
+describe("currentPeriod", () => {
+    test.each([
+        [new Date(2026, 0, 1), { month: 0, year: 2026 }],
+        [new Date(2026, 10, 30, 23, 59), { month: 10, year: 2026 }],
+        [new Date(2027, 11, 31), { month: 11, year: 2027 }],
+    ])("%s -> %o", (now, expected) => {
+        expect(currentPeriod(now)).toEqual(expected);
+    });
+});
 
 describe("formatPeriod", () => {
     test.each([

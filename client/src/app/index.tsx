@@ -1,5 +1,6 @@
 import { BlurTargetView } from "expo-blur";
-import { ComponentRef, useMemo, useRef, useState } from "react";
+import { useNavigation } from "expo-router";
+import { ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,7 +22,7 @@ import { CategoryRow } from "@/types/categories";
 import { MonthSummary } from "@/types/summary";
 import { formatAmount } from "@/utils/amount";
 import { findMandatoryCategory, isMandatoryCategory } from "@/utils/categories";
-import { filterByPeriod } from "@/utils/period";
+import { currentPeriod, filterByPeriod } from "@/utils/period";
 import { shiftMonth } from "@/utils/shiftMonth";
 
 type ShownMonth = {
@@ -36,7 +37,12 @@ export default function Index() {
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
-  const [period, setPeriod] = useState({ month: 9, year: 2026 });
+  const [period, setPeriod] = useState(() => currentPeriod());
+  const navigation = useNavigation();
+  useEffect(
+    () => navigation.addListener("tabPress" as never, () => setPeriod(currentPeriod())),
+    [navigation],
+  );
   const { categories, summary, loading, error, reload } = useCategories(period);
   const periodCategories = useMemo(() => filterByPeriod(categories, period), [categories, period]);
   const initialLoading = loading && summary === null;
