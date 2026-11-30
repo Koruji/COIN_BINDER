@@ -4,3 +4,10 @@ export const icons = {
   add: require("bootstrap-icons/icons/plus-circle.svg"),
   alert: require("bootstrap-icons/icons/exclamation-square-fill.svg"),
 };
+
+export const navIcons = {
+  home: require("../../assets/images/nav_home.svg"),
+  history: require("../../assets/images/nav_history.svg"),
+  household: require("../../assets/images/nav_household.svg"),
+  settings: require("../../assets/images/nav_settings.svg"),
+};

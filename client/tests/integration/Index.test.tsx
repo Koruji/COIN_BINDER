@@ -8,6 +8,14 @@ import { CategoryRow } from "@/types/categories";
 import { describeError } from "@/utils/errors";
 
 jest.mock("@/hooks/useCategories");
+jest.mock("expo-router", () => {
+  const navigation = { addListener: () => () => {} };
+  return { useNavigation: () => navigation };
+});
+jest.mock("@/utils/period", () => ({
+  ...jest.requireActual("@/utils/period"),
+  currentPeriod: () => ({ month: 9, year: 2026 }),
+}));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

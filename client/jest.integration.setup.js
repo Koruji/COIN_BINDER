@@ -11,7 +11,7 @@ jest.mock("react-native-reanimated", () => {
     return animation;
   };
 
-  const easing = { out: () => easing, cubic: () => easing };
+  const easing = { out: () => easing, cubic: () => easing, bezier: () => easing };
 
   return {
     __esModule: true,
@@ -32,5 +32,6 @@ jest.mock("react-native-reanimated", () => {
     useAnimatedStyle: (updater) => updater(),
     withTiming: (target) => target,
     withRepeat: (animation) => animation,
+    interpolateColor: (value, input, output) => output[value >= input[1] ? 1 : 0],
   };
 });
