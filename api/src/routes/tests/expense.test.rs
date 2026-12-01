@@ -137,3 +137,37 @@ async fn applies_the_rules_when_modifying_an_expense() {
     assert_eq!(updated.amount, 250);
     assert_eq!(category_total(&state, category_id).await, 250);
 }
+
+#[tokio::test]
+async fn modifies_only_the_label_and_the_amount() {
+    let (state, category_id) = setup().await;
+    let expense = create(&state, new_expense(category_id, "Lidl", 100, "2026-10"))
+        .await
+        .unwrap();
+
+    let updated = modify(&state, expense.id, "Leclerc", 250).await.unwrap();
+
+    assert_eq!(updated.id, expense.id);
+    assert_eq!(updated.category_id, category_id);
+    assert_eq!(updated.month, "2026-10");
+    assert_eq!(expense_count(&state, category_id).await, 1);
+}
+
+#[tokio::test]
+async fn returns_not_found_when_modifying_a_missing_expense() {
+    let (state, category_id) = setup().await;
+    let expense = create(&state, new_expense(category_id, "Lidl", 100, "2026-10"))
+        .await
+        .unwrap();
+
+    let unknown = modify(&state, expense.id + 1, "Leclerc", 250).await;
+    assert!(matches!(unknown, Err(AppError::NotFound)));
+
+    delete_expense(Path(expense.id), user(), State(state.clone()))
+        .await
+        .unwrap();
+    let deleted = modify(&state, expense.id, "Leclerc", 250).await;
+
+    assert!(matches!(deleted, Err(AppError::NotFound)));
+    assert_eq!(category_total(&state, category_id).await, 0);
+}

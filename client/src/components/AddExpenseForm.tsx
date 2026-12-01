@@ -2,13 +2,14 @@ import { Image } from "expo-image";
 import { ComponentRef, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { createExpense } from "@/api/expenses";
+import { createExpense, updateExpense } from "@/api/expenses";
 import { Message } from "@/components/Message";
 import { icons } from "@/constants/icons";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
-import { parseAmount } from "@/utils/amount";
+import { ExpenseRow } from "@/types/expenses";
+import { formatAmount, parseAmount } from "@/utils/amount";
 import { blend } from "@/utils/color";
 import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
 
@@ -17,6 +18,13 @@ type AddExpenseFormProps = {
   month: string;
   onCreated: () => void;
   onPendingChange?: (label: string | null) => void;
+  editing?: ExpenseRow | null;
+  onEditEnd?: () => void;
+};
+
+type Failure = {
+  error: AppError;
+  edit: boolean;
 };
 
 function createStyles(scale: number, colors: Palette) {
@@ -26,10 +34,21 @@ function createStyles(scale: number, colors: Palette) {
     form: {
       gap: s(8),
     },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
     title: {
       color: colors.secondaryText,
       fontFamily: fonts.monoBold,
       fontSize: s(12),
+    },
+    cancel: {
+      color: colors.secondaryText,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(12),
+      textDecorationLine: "underline",
     },
     row: {
       flexDirection: "row",
@@ -82,6 +101,8 @@ export function AddExpenseForm({
   month,
   onCreated,
   onPendingChange,
+  editing = null,
+  onEditEnd,
 }: AddExpenseFormProps) {
   const scale = useScale();
   const colors = useColors();
@@ -91,47 +112,77 @@ export function AddExpenseForm({
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const showSubmitting = useDelayedFlag(submitting);
-  const [error, setError] = useState<AppError | null>(null);
-  const retrying = error !== null && error.kind !== "input";
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [loadedId, setLoadedId] = useState<number | null>(null);
+  const error = failure?.error ?? null;
+  const retrying = error !== null && error.kind !== "input" && error.kind !== "missing";
+
+  if (editing && editing.id !== loadedId) {
+    setLoadedId(editing.id);
+    setLabel(editing.label);
+    setAmount(formatAmount(editing.amount));
+    setFailure(null);
+  } else if (!editing && loadedId !== null) {
+    setLoadedId(null);
+  }
 
   function changeLabel(value: string) {
     setLabel(value);
-    setError(null);
+    setFailure(null);
   }
 
   function changeAmount(value: string) {
     setAmount(value);
-    setError(null);
+    setFailure(null);
+  }
+
+  function cancelEdit() {
+    setLabel("");
+    setAmount("");
+    setFailure(null);
+    onEditEnd?.();
   }
 
   async function submit() {
     if (submitting) return;
+    const edit = editing !== null;
     if (label.trim() === "") {
-      setError(inputError("Le libellé est obligatoire"));
+      setFailure({ error: inputError("Le libellé est obligatoire"), edit });
       return;
     }
     const parsed = parseAmount(amount);
     if (parsed.error !== null) {
-      setError(inputError(parsed.error));
+      setFailure({ error: inputError(parsed.error), edit });
       return;
     }
     setSubmitting(true);
-    setError(null);
+    setFailure(null);
     onPendingChange?.(label.trim());
     try {
-      await createExpense({
-        category_id: categoryId,
-        month,
-        label: label.trim(),
-        amount: parsed.amount,
-      });
+      if (editing) {
+        await updateExpense(editing.id, { label: label.trim(), amount: parsed.amount });
+      } else {
+        await createExpense({
+          category_id: categoryId,
+          month,
+          label: label.trim(),
+          amount: parsed.amount,
+        });
+      }
       setLabel("");
       setAmount("");
+      onEditEnd?.();
       onCreated();
     } catch (e) {
-      const failure = describeError(e);
-      setError(failure);
-      if (failure.kind === "timeout") onCreated();
+      const described = describeError(e);
+      setFailure({ error: described, edit });
+      if (described.kind === "timeout") onCreated();
+      if (edit && described.kind === "missing") {
+        setLabel("");
+        setAmount("");
+        onEditEnd?.();
+        onCreated();
+      }
     } finally {
       setSubmitting(false);
       onPendingChange?.(null);
@@ -140,7 +191,20 @@ export function AddExpenseForm({
 
   return (
     <View style={styles.form}>
-      <Text style={styles.title}>Nouvelle dépense</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>{editing ? "Modifier la dépense" : "Nouvelle dépense"}</Text>
+        {editing ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Annuler la modification"
+            disabled={submitting}
+            onPress={cancelEdit}
+            hitSlop={8}
+          >
+            <Text style={styles.cancel}>Annuler</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={styles.row}>
         <TextInput
           accessibilityLabel="Libellé de la dépense"
@@ -169,7 +233,15 @@ export function AddExpenseForm({
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={retrying ? "Réessayer l’ajout de la dépense" : "Ajouter la dépense"}
+          accessibilityLabel={
+            editing
+              ? retrying
+                ? "Réessayer la modification de la dépense"
+                : "Enregistrer la modification"
+              : retrying
+                ? "Réessayer l’ajout de la dépense"
+                : "Ajouter la dépense"
+          }
           accessibilityState={{ disabled: submitting }}
           disabled={submitting}
           onPress={submit}
@@ -182,12 +254,26 @@ export function AddExpenseForm({
           {retrying ? (
             <Text style={styles.retryIcon}>↻</Text>
           ) : (
-            <Image source={icons.add} tintColor={colors.onColor} style={styles.submitIcon} />
+            <Image
+              source={editing ? icons.edit : icons.add}
+              tintColor={colors.onColor}
+              style={styles.submitIcon}
+            />
           )}
         </Pressable>
       </View>
-      {error ? (
-        <Message text={actionErrorMessage(error, "Dépense non ajoutée.", "Ajout non confirmé.")} />
+      {failure ? (
+        <Message
+          text={
+            failure.edit
+              ? actionErrorMessage(
+                  failure.error,
+                  "Modification impossible.",
+                  "Modification non confirmée.",
+                )
+              : actionErrorMessage(failure.error, "Dépense non ajoutée.", "Ajout non confirmé.")
+          }
+        />
       ) : null}
     </View>
   );

@@ -1,7 +1,7 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import { ApiError, NetworkError } from "@/api/errors";
-import { createExpense, deleteExpense } from "@/api/expenses";
+import { createExpense, deleteExpense, updateExpense } from "@/api/expenses";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { LOADER_DELAY } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
@@ -10,6 +10,7 @@ jest.mock("@/api/expenses");
 
 const mockCreateExpense = jest.mocked(createExpense);
 const mockDeleteExpense = jest.mocked(deleteExpense);
+const mockUpdateExpense = jest.mocked(updateExpense);
 
 const period = { month: 10, year: 2026 };
 
@@ -176,5 +177,92 @@ describe("[integration] ManageExpenses", () => {
     expect(mockDeleteExpense).toHaveBeenCalledTimes(1);
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(warning)).not.toBeOnTheScreen();
+  });
+
+  describe("editing an expense", () => {
+    beforeEach(() => {
+      mockUpdateExpense.mockReset();
+    });
+
+    test("loads the expense in the form and marks its row as being edited", async () => {
+      const user = userEvent.setup();
+      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+
+      await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
+
+      expect(screen.getByText("Modifier la dépense")).toBeOnTheScreen();
+      expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("Essence");
+      expect(screen.getByLabelText("Montant de la dépense")).toHaveDisplayValue("57,00");
+      expect(screen.getByText("En modification")).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "Supprimer Essence" })).not.toBeOnTheScreen();
+      expect(screen.getByRole("button", { name: "Modifier Garage" })).toBeOnTheScreen();
+    });
+
+    test("restores the row when the edit is cancelled", async () => {
+      const user = userEvent.setup();
+      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+
+      await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
+      await user.press(screen.getByRole("button", { name: "Annuler la modification" }));
+
+      expect(screen.queryByText("En modification")).not.toBeOnTheScreen();
+      expect(screen.getByText("Nouvelle dépense")).toBeOnTheScreen();
+      expect(screen.getByRole("button", { name: "Supprimer Essence" })).toBeOnTheScreen();
+    });
+
+    test("saves the change, leaves the edit mode and reloads", async () => {
+      const user = userEvent.setup();
+      const onChanged = jest.fn();
+      mockUpdateExpense.mockResolvedValue({} as never);
+      await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+
+      await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
+      await user.clear(screen.getByLabelText("Libellé de la dépense"));
+      await user.type(screen.getByLabelText("Libellé de la dépense"), "Plein");
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(mockUpdateExpense).toHaveBeenCalledWith(10, { label: "Plein", amount: 5700 });
+      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("En modification")).not.toBeOnTheScreen();
+      expect(screen.getByText("Nouvelle dépense")).toBeOnTheScreen();
+    });
+
+    test("shows the edited row with the loader while the change is being saved", async () => {
+      jest.useFakeTimers();
+      const user = userEvent.setup();
+      mockUpdateExpense.mockReturnValue(new Promise(() => {}));
+      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+
+      await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
+      await user.clear(screen.getByLabelText("Libellé de la dépense"));
+      await user.type(screen.getByLabelText("Libellé de la dépense"), "Plein");
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      await waitFor(LOADER_DELAY);
+
+      expect(screen.getByText("Modification…")).toBeOnTheScreen();
+      expect(screen.getByLabelText("Chargement")).toBeOnTheScreen();
+      expect(screen.queryByText("Ajout…")).not.toBeOnTheScreen();
+      expect(screen.getAllByText("Plein")).toHaveLength(1);
+    });
+
+    test("refreshes the list and shows the error when the expense no longer exists", async () => {
+      const user = userEvent.setup();
+      const onChanged = jest.fn();
+      mockUpdateExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
+      await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+
+      await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(
+        screen.getByText(
+          "Modification impossible. Cet élément n’existe plus. Actualise pour voir les données à jour.",
+        ),
+      ).toBeOnTheScreen();
+      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("En modification")).not.toBeOnTheScreen();
+      expect(screen.getByText("Nouvelle dépense")).toBeOnTheScreen();
+    });
   });
 });
