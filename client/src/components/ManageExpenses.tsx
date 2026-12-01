@@ -95,6 +95,11 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoRegular,
       fontSize: s(12),
     },
+    editingText: {
+      color: colors.categories,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(12),
+    },
     icon: {
       width: s(16),
       height: s(16),
@@ -127,6 +132,8 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
   const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const showAdding = useDelayedFlag(adding !== null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = category.expenses.find((expense) => expense.id === editingId) ?? null;
   const [error, setError] = useState<AppError | null>(null);
 
   function askDelete(expense: ExpenseRow) {
@@ -179,26 +186,54 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
           contentContainerStyle={styles.listContent}
           nestedScrollEnabled
         >
-          {category.expenses.map((expense) => (
-            <View key={expense.id} style={styles.row}>
-              <Text style={styles.label} numberOfLines={1}>
-                {expense.label}
-              </Text>
-              <Text style={styles.amount}>{formatAmount(expense.amount)}</Text>
-              <Image source={icons.transfer} tintColor={colors.text} style={styles.icon} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Supprimer ${expense.label}`}
-                onPress={() => askDelete(expense)}
-                hitSlop={8}
-              >
-                <Image source={icons.trash} tintColor={colors.danger} style={styles.icon} />
-              </Pressable>
-            </View>
-          ))}
+          {category.expenses.map((expense) =>
+            expense.id === editing?.id ? (
+              <View key={expense.id} style={[styles.row, styles.pendingRow]}>
+                <Text style={styles.label} numberOfLines={1}>
+                  {showAdding ? adding : expense.label}
+                </Text>
+                {showAdding ? (
+                  <>
+                    <CoinLoader size={22} />
+                    <Text style={styles.amount}>Modification…</Text>
+                  </>
+                ) : (
+                  <>
+                    <Image source={icons.edit} tintColor={colors.categories} style={styles.icon} />
+                    <Text style={styles.editingText}>En modification</Text>
+                  </>
+                )}
+              </View>
+            ) : (
+              <View key={expense.id} style={styles.row}>
+                <Text style={styles.label} numberOfLines={1}>
+                  {expense.label}
+                </Text>
+                <Text style={styles.amount}>{formatAmount(expense.amount)}</Text>
+                <Image source={icons.transfer} tintColor={colors.text} style={styles.icon} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Modifier ${expense.label}`}
+                  disabled={adding !== null}
+                  onPress={() => setEditingId(expense.id)}
+                  hitSlop={8}
+                >
+                  <Image source={icons.edit} tintColor={colors.text} style={styles.icon} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Supprimer ${expense.label}`}
+                  onPress={() => askDelete(expense)}
+                  hitSlop={8}
+                >
+                  <Image source={icons.trash} tintColor={colors.danger} style={styles.icon} />
+                </Pressable>
+              </View>
+            ),
+          )}
         </ScrollView>
       )}
-      {showAdding ? (
+      {showAdding && !editing ? (
         <View style={[styles.row, styles.pendingRow]}>
           <Text style={styles.label} numberOfLines={1}>
             {adding}
@@ -213,6 +248,8 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
         month={toIsoMonth(period)}
         onCreated={onChanged}
         onPendingChange={setAdding}
+        editing={editing}
+        onEditEnd={() => setEditingId(null)}
       />
       <ConfirmDialog
         visible={pending !== null}

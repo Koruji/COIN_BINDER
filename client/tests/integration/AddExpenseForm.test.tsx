@@ -1,12 +1,15 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 
 import { ApiError, NetworkError, TimeoutError } from "@/api/errors";
-import { createExpense } from "@/api/expenses";
+import { createExpense, updateExpense } from "@/api/expenses";
 import { AddExpenseForm } from "@/components/AddExpenseForm";
 
 jest.mock("@/api/expenses");
 
 const mockCreateExpense = jest.mocked(createExpense);
+const mockUpdateExpense = jest.mocked(updateExpense);
+
+const editing = { id: 10, label: "Essence", amount: 5700, month: "2026-11" };
 
 async function fill(label: string, amount: string) {
   const user = userEvent.setup();
@@ -103,5 +106,127 @@ describe("[integration] AddExpenseForm", () => {
 
     expect(screen.getByText(/^Ajout non confirmé.+Vérifie la liste avant de réessayer.$/)).toBeOnTheScreen();
     expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  describe("when editing an expense", () => {
+    beforeEach(() => {
+      mockUpdateExpense.mockReset();
+    });
+
+    test("fills the form with the expense and shows the edit button", async () => {
+      await render(
+        <AddExpenseForm categoryId={2} month="2026-11" onCreated={jest.fn()} editing={editing} />,
+      );
+
+      expect(screen.getByText("Modifier la dépense")).toBeOnTheScreen();
+      expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("Essence");
+      expect(screen.getByLabelText("Montant de la dépense")).toHaveDisplayValue("57,00");
+      expect(screen.getByRole("button", { name: "Enregistrer la modification" })).toBeOnTheScreen();
+    });
+
+    test("updates the expense in cents without creating one, then ends the edit", async () => {
+      const onCreated = jest.fn();
+      const onEditEnd = jest.fn();
+      mockUpdateExpense.mockResolvedValue({} as never);
+      const user = userEvent.setup();
+      await render(
+        <AddExpenseForm
+          categoryId={2}
+          month="2026-11"
+          onCreated={onCreated}
+          editing={editing}
+          onEditEnd={onEditEnd}
+        />,
+      );
+
+      await user.clear(screen.getByLabelText("Montant de la dépense"));
+      await user.type(screen.getByLabelText("Montant de la dépense"), "64,10");
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(mockUpdateExpense).toHaveBeenCalledWith(10, { label: "Essence", amount: 6410 });
+      expect(mockCreateExpense).not.toHaveBeenCalled();
+      expect(onCreated).toHaveBeenCalledTimes(1);
+      expect(onEditEnd).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("");
+    });
+
+    test("applies the creation rules and updates nothing when the input is invalid", async () => {
+      const user = userEvent.setup();
+      await render(
+        <AddExpenseForm categoryId={2} month="2026-11" onCreated={jest.fn()} editing={editing} />,
+      );
+
+      await user.clear(screen.getByLabelText("Libellé de la dépense"));
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(screen.getByText("Le libellé est obligatoire")).toBeOnTheScreen();
+      expect(mockUpdateExpense).not.toHaveBeenCalled();
+    });
+
+    test("empties the form, reloads and shows the error when the expense no longer exists", async () => {
+      const onCreated = jest.fn();
+      const onEditEnd = jest.fn();
+      mockUpdateExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
+      const user = userEvent.setup();
+      await render(
+        <AddExpenseForm
+          categoryId={2}
+          month="2026-11"
+          onCreated={onCreated}
+          editing={editing}
+          onEditEnd={onEditEnd}
+        />,
+      );
+
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(
+        screen.getByText(
+          "Modification impossible. Cet élément n’existe plus. Actualise pour voir les données à jour.",
+        ),
+      ).toBeOnTheScreen();
+      expect(onCreated).toHaveBeenCalledTimes(1);
+      expect(onEditEnd).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("");
+    });
+
+    test("turns the edit button into a retry button when the server cannot be reached", async () => {
+      mockUpdateExpense.mockRejectedValueOnce(new NetworkError());
+      mockUpdateExpense.mockResolvedValue({} as never);
+      const user = userEvent.setup();
+      await render(
+        <AddExpenseForm categoryId={2} month="2026-11" onCreated={jest.fn()} editing={editing} />,
+      );
+
+      await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
+
+      expect(
+        screen.getByText("Modification impossible. Impossible de joindre le serveur. Vérifie ta connexion puis réessaie."),
+      ).toBeOnTheScreen();
+
+      await user.press(screen.getByRole("button", { name: "Réessayer la modification de la dépense" }));
+
+      expect(mockUpdateExpense).toHaveBeenCalledTimes(2);
+    });
+
+    test("empties the form and ends the edit when cancelled", async () => {
+      const onEditEnd = jest.fn();
+      const user = userEvent.setup();
+      await render(
+        <AddExpenseForm
+          categoryId={2}
+          month="2026-11"
+          onCreated={jest.fn()}
+          editing={editing}
+          onEditEnd={onEditEnd}
+        />,
+      );
+
+      await user.press(screen.getByRole("button", { name: "Annuler la modification" }));
+
+      expect(onEditEnd).toHaveBeenCalledTimes(1);
+      expect(mockUpdateExpense).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Libellé de la dépense")).toHaveDisplayValue("");
+    });
   });
 });
