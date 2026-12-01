@@ -66,6 +66,17 @@ async fn spend(state: &AppState, category_id: i64, amount: i64, month: &str) {
     assert_eq!(status, StatusCode::CREATED);
 }
 
+async fn remove(state: &AppState, id: i64) -> Result<StatusCode, AppError> {
+    delete_category(Path(id), user(), State(state.clone())).await
+}
+
+async fn expense_count(state: &AppState) -> i64 {
+    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM expense")
+        .fetch_one(&state.pool)
+        .await
+        .unwrap()
+}
+
 #[tokio::test]
 async fn creates_a_trimmed_category_and_lists_it() {
     let state = state().await;
@@ -152,4 +163,49 @@ async fn rejects_a_missing_or_invalid_month() {
         let result = list_category(State(state.clone()), user(), query).await;
         assert!(matches!(result, Err(AppError::Validation(_))));
     }
+}
+
+#[tokio::test]
+async fn deletes_a_category_and_keeps_the_others() {
+    let state = state().await;
+    let removed = create(&state, "Courses").await.unwrap();
+    create(&state, "Loisirs").await.unwrap();
+
+    let status = remove(&state, removed.id).await.unwrap();
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(labels(&state).await, vec!["Loisirs"]);
+}
+
+#[tokio::test]
+async fn deletes_the_expenses_of_the_removed_category_only() {
+    let state = state().await;
+    let removed = create(&state, "Courses").await.unwrap();
+    let kept = create(&state, "Loisirs").await.unwrap();
+    spend(&state, removed.id, 100, "2026-11").await;
+    spend(&state, removed.id, 200, "2026-10").await;
+    spend(&state, kept.id, 300, "2026-11").await;
+
+    remove(&state, removed.id).await.unwrap();
+
+    assert_eq!(expense_count(&state).await, 1);
+    let remaining = list(&state, "2026-11").await.unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].amount, 300);
+}
+
+#[tokio::test]
+async fn returns_not_found_when_deleting_a_missing_category() {
+    let state = state().await;
+    let category = create(&state, "Courses").await.unwrap();
+
+    let unknown = remove(&state, category.id + 1).await;
+    assert!(matches!(unknown, Err(AppError::NotFound)));
+    assert_eq!(labels(&state).await, vec!["Courses"]);
+
+    remove(&state, category.id).await.unwrap();
+    let twice = remove(&state, category.id).await;
+
+    assert!(matches!(twice, Err(AppError::NotFound)));
+    assert!(labels(&state).await.is_empty());
 }
