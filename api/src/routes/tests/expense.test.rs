@@ -50,6 +50,10 @@ async fn modify(state: &AppState, id: i64, label: &str, amount: i64) -> Result<E
         .map(|Json(expense)| expense)
 }
 
+async fn remove(state: &AppState, id: i64) -> Result<StatusCode, AppError> {
+    delete_expense(Path(id), user(), State(state.clone())).await
+}
+
 async fn expense_count(state: &AppState, category_id: i64) -> usize {
     let Json(expenses) = list_category_expense(Path(category_id), user(), State(state.clone()))
         .await
@@ -163,11 +167,51 @@ async fn returns_not_found_when_modifying_a_missing_expense() {
     let unknown = modify(&state, expense.id + 1, "Leclerc", 250).await;
     assert!(matches!(unknown, Err(AppError::NotFound)));
 
-    delete_expense(Path(expense.id), user(), State(state.clone()))
-        .await
-        .unwrap();
+    remove(&state, expense.id).await.unwrap();
     let deleted = modify(&state, expense.id, "Leclerc", 250).await;
 
     assert!(matches!(deleted, Err(AppError::NotFound)));
+    assert_eq!(category_total(&state, category_id).await, 0);
+}
+
+#[tokio::test]
+async fn deletes_an_expense_and_updates_the_category_total() {
+    let (state, category_id) = setup().await;
+    let kept = create(&state, new_expense(category_id, "Lidl", 100, "2026-10"))
+        .await
+        .unwrap();
+    let removed = create(&state, new_expense(category_id, "Leclerc", 250, "2026-10"))
+        .await
+        .unwrap();
+
+    let status = remove(&state, removed.id).await.unwrap();
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(expense_count(&state, category_id).await, 1);
+    assert_eq!(category_total(&state, category_id).await, 100);
+
+    let gone = get_expense_by_id(Path(removed.id), user(), State(state.clone())).await;
+    assert!(matches!(gone, Err(AppError::NotFound)));
+
+    let still_there = get_expense_by_id(Path(kept.id), user(), State(state.clone())).await;
+    assert!(still_there.is_ok());
+}
+
+#[tokio::test]
+async fn returns_not_found_when_deleting_a_missing_expense() {
+    let (state, category_id) = setup().await;
+    let expense = create(&state, new_expense(category_id, "Lidl", 100, "2026-10"))
+        .await
+        .unwrap();
+
+    let unknown = remove(&state, expense.id + 1).await;
+    assert!(matches!(unknown, Err(AppError::NotFound)));
+    assert_eq!(expense_count(&state, category_id).await, 1);
+
+    remove(&state, expense.id).await.unwrap();
+    let twice = remove(&state, expense.id).await;
+
+    assert!(matches!(twice, Err(AppError::NotFound)));
+    assert_eq!(expense_count(&state, category_id).await, 0);
     assert_eq!(category_total(&state, category_id).await, 0);
 }
