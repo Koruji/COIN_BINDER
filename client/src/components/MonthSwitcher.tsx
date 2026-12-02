@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
-import { fonts, Palette, useColors } from "@/constants/theme";
+import { DEFAULT_SCHEME, fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 
 type MonthSwitcherProps = {
@@ -29,6 +29,8 @@ const MONTHS = [
 const MAX_WIDTH = 560;
 const SIDE_PADDING = 14;
 const TILE_COUNT = 7;
+const TILE_COLOR = "#F4EFE3";
+const GLYPH_COLOR = "#2E2618";
 
 function createStyles(scale: number, colors: Palette, availableWidth: number) {
   const s = (value: number) => scaled(value, scale);
@@ -57,16 +59,18 @@ function createStyles(scale: number, colors: Palette, availableWidth: number) {
       height: s(36) * ratio,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.card,
+      backgroundColor: TILE_COLOR,
       borderRadius: s(3),
-      shadowColor: colors.text,
-      shadowOpacity: 0.35,
-      shadowOffset: { width: 0, height: s(3) },
-      shadowRadius: s(2),
-      elevation: 3,
+      ...(DEFAULT_SCHEME === "light" && {
+        shadowColor: colors.text,
+        shadowOpacity: 0.35,
+        shadowOffset: { width: 0, height: s(3) },
+        shadowRadius: s(2),
+        elevation: 3,
+      }),
     },
     glyph: {
-      color: colors.text,
+      color: GLYPH_COLOR,
       fontFamily: fonts.monoRegular,
       fontSize: s(24) * ratio,
       lineHeight: s(30) * ratio,
