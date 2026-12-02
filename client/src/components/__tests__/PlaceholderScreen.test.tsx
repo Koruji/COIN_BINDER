@@ -6,28 +6,30 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 0, left: 0, right: 0 }),
 }));
 
-describe("PlaceholderScreen", () => {
-  test.each(["Historique", "Gestionnaire du foyer", "Paramètres"])(
-    "displays the %s page title",
-    async (title) => {
-      await render(<PlaceholderScreen title={title} />);
+jest.mock("@/hooks/useScale", () => ({
+  useScale: () => 1,
+  scaled: (value: number, scale: number) => Math.round(value * scale * 100) / 100,
+}));
 
-      expect(screen.getByText(title)).toBeOnTheScreen();
-    },
-  );
+describe("PlaceholderScreen", () => {
+  test("displays the logo", async () => {
+    await render(<PlaceholderScreen />);
+
+    expect(screen.getByLabelText("Coin Binder")).toBeOnTheScreen();
+  });
 
   test("displays the maintenance message", async () => {
-    await render(<PlaceholderScreen title="Historique" />);
+    await render(<PlaceholderScreen />);
 
-    expect(screen.getByText("Page en maintenance...")).toBeOnTheScreen();
+    expect(screen.getByText("Page en maintenance ...")).toBeOnTheScreen();
     expect(
-      screen.getByText("De nouveaux classeurs seront bientôt à votre portée."),
+      screen.getByText(/De nouveaux classeurs\s*seront bientôt à votre portée !/),
     ).toBeOnTheScreen();
   });
 
-  test("places the title below the top safe area", async () => {
-    await render(<PlaceholderScreen title="Historique" />);
+  test("places the logo below the top safe area", async () => {
+    await render(<PlaceholderScreen />);
 
-    expect(screen.getByText("Historique")).toHaveStyle({ top: 71 });
+    expect(screen.getByLabelText("Coin Binder")).toHaveStyle({ top: 59 });
   });
 });

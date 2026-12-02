@@ -7,7 +7,7 @@ import History from "@/app/history";
 import Household from "@/app/household";
 import Settings from "@/app/settings";
 import { AppTabs } from "@/components/AppTabs";
-import { lightColors } from "@/constants/theme";
+import { lightColors as colors } from "@/constants/theme";
 import { useSideNav } from "@/hooks/useSideNav";
 
 jest.mock("expo-router/build/testing-library/mocks", () => ({}));
@@ -83,8 +83,7 @@ describe("AppTabs", () => {
     await user.press(tab(name));
 
     expect(router.getPathname()).toBe(path);
-    expect(screen.getByText(name)).toBeOnTheScreen();
-    expect(screen.getByText("Page en maintenance...")).toBeOnTheScreen();
+    expect(screen.getByText("Page en maintenance ...")).toBeOnTheScreen();
     expect(tab(name)).toBeSelected();
     expect(tab("Menu")).not.toBeSelected();
   });
@@ -104,8 +103,8 @@ describe("AppTabs", () => {
   test("raises the selected tab in the bottom bar", async () => {
     await renderTabs();
 
-    expect(tabShape("Menu")).toHaveStyle({ height: 54, backgroundColor: lightColors.text });
-    expect(tabShape("Historique")).toHaveStyle({ height: 44, backgroundColor: lightColors.tab });
+    expect(tabShape("Menu")).toHaveStyle({ height: 54, backgroundColor: colors.text });
+    expect(tabShape("Historique")).toHaveStyle({ height: 44, backgroundColor: colors.tab });
   });
 
   test("widens the selected tab in the side bar", async () => {
@@ -113,8 +112,8 @@ describe("AppTabs", () => {
 
     await renderTabs();
 
-    expect(tabShape("Menu")).toHaveStyle({ width: 74, height: 84, backgroundColor: lightColors.text });
-    expect(tabShape("Historique")).toHaveStyle({ width: 60, height: 84, backgroundColor: lightColors.tab });
+    expect(tabShape("Menu")).toHaveStyle({ width: 74, height: 84, backgroundColor: colors.text });
+    expect(tabShape("Historique")).toHaveStyle({ width: 60, height: 84, backgroundColor: colors.tab });
   });
 
   test("shows the tab name in the side bar while the tab is focused", async () => {
