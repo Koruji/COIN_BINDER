@@ -2,10 +2,11 @@ import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { deleteExpense } from "@/api/expenses";
+import { deleteExpense, updateExpense } from "@/api/expenses";
 import { AddExpenseForm } from "@/components/AddExpenseForm";
 import { CoinLoader } from "@/components/CoinLoader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Message } from "@/components/Message";
 import { icons } from "@/constants/icons";
 import { DEFAULT_SCHEME, fonts, Palette, radii, useColors } from "@/constants/theme";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
@@ -20,6 +21,7 @@ import { formatPeriod, Period, toIsoMonth } from "@/utils/period";
 
 type ManageExpensesProps = {
   category: CategoryRow;
+  categories: CategoryRow[];
   period: Period;
   onChanged: () => void;
 };
@@ -100,6 +102,13 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoRegular,
       fontSize: s(12),
     },
+    actions: {
+      flexDirection: "row",
+      marginRight: -s(6),
+    },
+    action: {
+      padding: s(6),
+    },
     icon: {
       width: s(16),
       height: s(16),
@@ -116,6 +125,47 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.title,
       fontSize: s(12),
     },
+    pickerText: {
+      color: colors.text,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(13),
+    },
+    pickerName: {
+      fontFamily: fonts.monoBold,
+    },
+    target: {
+      minHeight: s(44),
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: s(8),
+      paddingHorizontal: s(12),
+      paddingVertical: s(8),
+      backgroundColor: colors.background,
+      borderRadius: s(radii.small),
+    },
+    targetName: {
+      color: colors.text,
+      fontFamily: fonts.monoBold,
+      fontSize: s(13),
+    },
+    targetCount: {
+      color: colors.secondaryText,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(11),
+    },
+    cancel: {
+      minHeight: s(40),
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.categories,
+      borderRadius: s(radii.small),
+    },
+    cancelText: {
+      color: colors.onColor,
+      fontFamily: fonts.monoBold,
+      fontSize: s(12),
+    },
     emptyIcon: {
       width: s(30),
       height: s(21),
@@ -124,7 +174,7 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function ManageExpenses({ category, period, onChanged }: ManageExpensesProps) {
+export function ManageExpenses({ category, categories, period, onChanged }: ManageExpensesProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -135,6 +185,43 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = category.expenses.find((expense) => expense.id === editingId) ?? null;
   const [error, setError] = useState<AppError | null>(null);
+  const [moving, setMoving] = useState<ExpenseRow | null>(null);
+  const [moveTarget, setMoveTarget] = useState<number | null>(null);
+  const [moveError, setMoveError] = useState<AppError | null>(null);
+  const showMoving = useDelayedFlag(moveTarget !== null);
+  const targets = categories.filter((other) => other.id !== category.id);
+
+  function askMove(expense: ExpenseRow) {
+    setMoveError(null);
+    setMoving(expense);
+  }
+
+  function cancelMove() {
+    if (moveTarget !== null) return;
+    setMoving(null);
+    setMoveError(null);
+  }
+
+  async function moveTo(target: CategoryRow) {
+    if (!moving || moveTarget !== null) return;
+    setMoveTarget(target.id);
+    setMoveError(null);
+    try {
+      await updateExpense(moving.id, {
+        label: moving.label,
+        amount: moving.amount,
+        category_id: target.id,
+      });
+      setMoving(null);
+      onChanged();
+    } catch (e) {
+      const failure = describeError(e);
+      setMoveError(failure);
+      if (failure.kind === "missing" || failure.kind === "timeout") onChanged();
+    } finally {
+      setMoveTarget(null);
+    }
+  }
 
   function askDelete(expense: ExpenseRow) {
     setError(null);
@@ -161,6 +248,63 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
     } finally {
       setDeleting(false);
     }
+  }
+
+  if (moving) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.pickerText}>
+          Déplacer <Text style={styles.pickerName}>{moving.label}</Text> (
+          {formatAmount(moving.amount)}) vers quelle catégorie ?
+        </Text>
+        {targets.length === 0 ? (
+          <Text style={styles.count}>Aucune autre catégorie disponible</Text>
+        ) : (
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            nestedScrollEnabled
+          >
+            {targets.map((target) => (
+              <Pressable
+                key={target.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Déplacer vers ${target.name}`}
+                disabled={moveTarget !== null}
+                onPress={() => moveTo(target)}
+                style={styles.target}
+              >
+                <View>
+                  <Text style={styles.targetName}>{target.name}</Text>
+                  <Text style={styles.targetCount}>
+                    {formatExpenseCount(target.expenses.length)}
+                  </Text>
+                </View>
+                {showMoving && moveTarget === target.id ? <CoinLoader size={22} /> : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        {moveError ? (
+          <Message
+            text={actionErrorMessage(
+              moveError,
+              "Déplacement impossible.",
+              "Déplacement non confirmé.",
+            )}
+          />
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Annuler le déplacement"
+          disabled={moveTarget !== null}
+          onPress={cancelMove}
+          style={styles.cancel}
+        >
+          <Text style={styles.cancelText}>Annuler</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (
@@ -210,24 +354,34 @@ export function ManageExpenses({ category, period, onChanged }: ManageExpensesPr
                   {expense.label}
                 </Text>
                 <Text style={styles.amount}>{formatAmount(expense.amount)}</Text>
-                <Image source={icons.transfer} tintColor={colors.text} style={styles.icon} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Modifier ${expense.label}`}
-                  disabled={adding !== null}
-                  onPress={() => setEditingId(expense.id)}
-                  hitSlop={8}
-                >
-                  <Image source={icons.edit} tintColor={colors.text} style={styles.icon} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Supprimer ${expense.label}`}
-                  onPress={() => askDelete(expense)}
-                  hitSlop={8}
-                >
-                  <Image source={icons.trash} tintColor={colors.danger} style={styles.icon} />
-                </Pressable>
+                <View style={styles.actions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Changer la catégorie de ${expense.label}`}
+                    disabled={adding !== null}
+                    onPress={() => askMove(expense)}
+                    style={styles.action}
+                  >
+                    <Image source={icons.transfer} tintColor={colors.text} style={styles.icon} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Modifier ${expense.label}`}
+                    disabled={adding !== null}
+                    onPress={() => setEditingId(expense.id)}
+                    style={styles.action}
+                  >
+                    <Image source={icons.edit} tintColor={colors.text} style={styles.icon} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Supprimer ${expense.label}`}
+                    onPress={() => askDelete(expense)}
+                    style={styles.action}
+                  >
+                    <Image source={icons.trash} tintColor={colors.danger} style={styles.icon} />
+                  </Pressable>
+                </View>
               </View>
             ),
           )}

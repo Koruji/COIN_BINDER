@@ -144,7 +144,12 @@ export default function Index() {
         blurTarget={blurTarget}
       >
         {dialogCategory ? (
-          <ManageExpenses category={dialogCategory} period={period} onChanged={reload} />
+          <ManageExpenses
+            category={dialogCategory}
+            categories={periodCategories}
+            period={period}
+            onChanged={reload}
+          />
         ) : null}
       </BinderDialog>
 

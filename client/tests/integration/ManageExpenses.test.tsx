@@ -43,7 +43,7 @@ describe("[integration] ManageExpenses", () => {
   });
 
   test("shows the count, the month, the total and the expenses", async () => {
-    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
     expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
     expect(screen.getByText("NOVEMBRE 2026")).toBeOnTheScreen();
@@ -58,6 +58,7 @@ describe("[integration] ManageExpenses", () => {
     await render(
       <ManageExpenses
         category={{ ...category, amount: 0, expenses: [] }}
+        categories={[category]}
         period={period}
         onChanged={jest.fn()}
       />,
@@ -75,6 +76,7 @@ describe("[integration] ManageExpenses", () => {
     await render(
       <ManageExpenses
         category={{ ...category, amount: 0, expenses: [] }}
+        categories={[category]}
         period={period}
         onChanged={jest.fn()}
       />,
@@ -95,7 +97,7 @@ describe("[integration] ManageExpenses", () => {
     jest.useFakeTimers();
     const user = userEvent.setup();
     mockDeleteExpense.mockReturnValue(new Promise(() => {}));
-    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
@@ -110,7 +112,7 @@ describe("[integration] ManageExpenses", () => {
     jest.useFakeTimers();
     const user = userEvent.setup();
     mockDeleteExpense.mockReturnValue(new Promise(() => {}));
-    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
@@ -122,7 +124,7 @@ describe("[integration] ManageExpenses", () => {
 
   test("asks for a confirmation and deletes nothing when cancelled", async () => {
     const user = userEvent.setup();
-    await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
 
@@ -139,7 +141,7 @@ describe("[integration] ManageExpenses", () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
     mockDeleteExpense.mockResolvedValue(undefined);
-    await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
@@ -153,7 +155,7 @@ describe("[integration] ManageExpenses", () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
     mockDeleteExpense.mockRejectedValue(new NetworkError());
-    await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
@@ -168,7 +170,7 @@ describe("[integration] ManageExpenses", () => {
     const user = userEvent.setup();
     const onChanged = jest.fn();
     mockDeleteExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
-    await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+    await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={onChanged} />);
 
     await user.press(screen.getByRole("button", { name: "Supprimer Essence" }));
     await user.press(screen.getByRole("button", { name: "Supprimer" }));
@@ -186,7 +188,7 @@ describe("[integration] ManageExpenses", () => {
 
     test("loads the expense in the form and marks its row as being edited", async () => {
       const user = userEvent.setup();
-      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+      await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
       await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
 
@@ -200,7 +202,7 @@ describe("[integration] ManageExpenses", () => {
 
     test("restores the row when the edit is cancelled", async () => {
       const user = userEvent.setup();
-      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+      await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
       await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
       await user.press(screen.getByRole("button", { name: "Annuler la modification" }));
@@ -214,7 +216,7 @@ describe("[integration] ManageExpenses", () => {
       const user = userEvent.setup();
       const onChanged = jest.fn();
       mockUpdateExpense.mockResolvedValue({} as never);
-      await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+      await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={onChanged} />);
 
       await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
       await user.clear(screen.getByLabelText("Libellé de la dépense"));
@@ -231,7 +233,7 @@ describe("[integration] ManageExpenses", () => {
       jest.useFakeTimers();
       const user = userEvent.setup();
       mockUpdateExpense.mockReturnValue(new Promise(() => {}));
-      await render(<ManageExpenses category={category} period={period} onChanged={jest.fn()} />);
+      await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />);
 
       await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
       await user.clear(screen.getByLabelText("Libellé de la dépense"));
@@ -250,7 +252,7 @@ describe("[integration] ManageExpenses", () => {
       const user = userEvent.setup();
       const onChanged = jest.fn();
       mockUpdateExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
-      await render(<ManageExpenses category={category} period={period} onChanged={onChanged} />);
+      await render(<ManageExpenses category={category} categories={[category]} period={period} onChanged={onChanged} />);
 
       await user.press(screen.getByRole("button", { name: "Modifier Essence" }));
       await user.press(screen.getByRole("button", { name: "Enregistrer la modification" }));
@@ -263,6 +265,117 @@ describe("[integration] ManageExpenses", () => {
       expect(onChanged).toHaveBeenCalledTimes(1);
       expect(screen.queryByText("En modification")).not.toBeOnTheScreen();
       expect(screen.getByText("Nouvelle dépense")).toBeOnTheScreen();
+    });
+  });
+
+  describe("changing the category of an expense", () => {
+    const food: CategoryRow = {
+      id: 3,
+      name: "FOOD",
+      amount: 0,
+      ratio: 0,
+      expenses: [],
+    };
+    const categories = [category, food];
+    const changeButton = { name: "Changer la catégorie de Essence" };
+    const moveToFood = { name: "Déplacer vers FOOD" };
+
+    function renderManage(onChanged = jest.fn(), list = categories) {
+      return render(
+        <ManageExpenses
+          category={category}
+          categories={list}
+          period={period}
+          onChanged={onChanged}
+        />,
+      );
+    }
+
+    beforeEach(() => {
+      mockUpdateExpense.mockReset();
+    });
+
+    test("lists the other categories and not the current one", async () => {
+      const user = userEvent.setup();
+      await renderManage();
+
+      await user.press(screen.getByRole("button", changeButton));
+
+      expect(screen.getByRole("button", moveToFood)).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "Déplacer vers CIVIC" })).not.toBeOnTheScreen();
+    });
+
+    test("moves the expense with the same label and amount, then reloads", async () => {
+      const user = userEvent.setup();
+      const onChanged = jest.fn();
+      mockUpdateExpense.mockResolvedValue({} as never);
+      await renderManage(onChanged);
+
+      await user.press(screen.getByRole("button", changeButton));
+      await user.press(screen.getByRole("button", moveToFood));
+
+      expect(mockUpdateExpense).toHaveBeenCalledWith(10, {
+        label: "Essence",
+        amount: 5700,
+        category_id: 3,
+      });
+      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+    });
+
+    test("moves nothing when cancelled", async () => {
+      const user = userEvent.setup();
+      await renderManage();
+
+      await user.press(screen.getByRole("button", changeButton));
+      await user.press(screen.getByRole("button", { name: "Annuler le déplacement" }));
+
+      expect(mockUpdateExpense).not.toHaveBeenCalled();
+      expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+    });
+
+    test("shows an error and keeps the expense when the target category no longer exists", async () => {
+      const user = userEvent.setup();
+      const onChanged = jest.fn();
+      mockUpdateExpense.mockRejectedValue(new ApiError(404, "ressource introuvable"));
+      await renderManage(onChanged);
+
+      await user.press(screen.getByRole("button", changeButton));
+      await user.press(screen.getByRole("button", moveToFood));
+
+      expect(
+        screen.getByText(
+          "Déplacement impossible. Cet élément n’existe plus. Actualise pour voir les données à jour.",
+        ),
+      ).toBeOnTheScreen();
+      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Essence/)).toBeOnTheScreen();
+    });
+
+    test("shows the network error without reloading", async () => {
+      const user = userEvent.setup();
+      const onChanged = jest.fn();
+      mockUpdateExpense.mockRejectedValue(new NetworkError());
+      await renderManage(onChanged);
+
+      await user.press(screen.getByRole("button", changeButton));
+      await user.press(screen.getByRole("button", moveToFood));
+
+      expect(
+        screen.getByText(
+          "Déplacement impossible. Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.",
+        ),
+      ).toBeOnTheScreen();
+      expect(onChanged).not.toHaveBeenCalled();
+    });
+
+    test("says so when there is no other category", async () => {
+      const user = userEvent.setup();
+      await renderManage(jest.fn(), [category]);
+
+      await user.press(screen.getByRole("button", changeButton));
+
+      expect(screen.getByText("Aucune autre catégorie disponible")).toBeOnTheScreen();
     });
   });
 });
