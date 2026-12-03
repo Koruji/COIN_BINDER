@@ -91,15 +91,17 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET` | `/categories?month=YYYY-MM` | Liste des catégories avec leur total (`amount`) et leur part (`ratio`) sur le mois |
-| `POST` | `/categories` | Crée une catégorie |
+| `GET` | `/categories?month=YYYY-MM` | Liste des catégories du mois (récurrentes et ponctuelles de ce mois) avec leur total (`amount`) et leur part (`ratio`) |
+| `POST` | `/categories` | Crée une catégorie, ponctuelle si `month` est fourni |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |
 | `GET` | `/categories/{id}/expenses` | Dépenses d'une catégorie, tous mois confondus |
 | `POST` | `/categories/expenses` | Crée une dépense |
 | `GET` `PUT` `DELETE` | `/categories/expenses/{id}` | Lit, modifie, supprime une dépense |
 | `GET` | `/summary?month=YYYY-MM` | Totaux du mois, avec et sans les dépenses obligatoires |
 
-Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
+Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules, sauf entre deux catégories ponctuelles de mois différents. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
+
+Une catégorie est récurrente par défaut (`month` à `null`) et apparaît tous les mois. Créée avec un `month` (`YYYY-MM`), elle est ponctuelle : elle n'apparaît que sur ce mois, et son mois ne peut plus être modifié.
 
 Le `ratio` d'une catégorie est son total divisé par le total du mois hors catégorie « Obligatoire », entre 0 et 1, non arrondi (l'arrondi du pourcentage est fait par le client). La catégorie « Obligatoire » a toujours un `ratio` de 0, et un mois sans dépense donne 0 pour toutes les catégories.
 

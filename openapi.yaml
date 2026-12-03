@@ -14,8 +14,9 @@ paths:
         - categories
       summary: Get all user categories with their totals for a month
       description: >-
-        Returns every category, sorted by ID, including those without any expense
-        in the month (amount is 0). Amounts and ratios are computed by the API.
+        Returns the recurring categories and the one-month categories of the
+        requested month, sorted by ID, including those without any expense in the
+        month (amount is 0). Amounts and ratios are computed by the API.
       operationId: getCategories
       parameters:
         - $ref: '#/components/parameters/month'
@@ -473,6 +474,14 @@ components:
             Total of the category's expenses in cents. On the list
             (GET /categories), it covers the requested month; on the other category
             routes, it adds up every month.
+        month:
+          type: string
+          nullable: true
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: >-
+            Month of a one-month category (YYYY-MM), or null for a recurring
+            category, which appears on every month. Set at creation, it cannot be
+            changed afterwards.
         created_at:
           type: string
           format: date-time
@@ -515,13 +524,20 @@ components:
       description: >-
         Category name, from 1 to 30 characters. Leading and trailing spaces are
         removed before validation and saving. The name is unique per user, ignoring
-        case.
+        case, except between two one-month categories of different months.
     NewCategory:
       type: object
       required: [label]
       properties:
         label:
           $ref: '#/components/schemas/CategoryLabel'
+        month:
+          type: string
+          nullable: true
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: >-
+            Optional. When set (YYYY-MM), the category is a one-month category,
+            visible on that month only. Omitted or null, it is recurring.
     UpdateCategory:
       type: object
       required: [label]
