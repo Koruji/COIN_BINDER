@@ -155,6 +155,24 @@ async fn computes_amounts_and_ratios_for_the_month() {
 }
 
 #[tokio::test]
+async fn returns_zero_ratios_when_the_month_has_no_expenses() {
+    let state = state().await;
+    create(&state, "Obligatoire").await.unwrap();
+    let food = create(&state, "Courses").await.unwrap();
+
+    spend(&state, food.id, 300, "2026-10").await;
+
+    let result: Vec<(i64, f64)> = list(&state, "2026-11")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|category| (category.amount, category.ratio))
+        .collect();
+
+    assert_eq!(result, vec![(0, 0.0), (0, 0.0)]);
+}
+
+#[tokio::test]
 async fn rejects_a_missing_or_invalid_month() {
     let state = state().await;
 

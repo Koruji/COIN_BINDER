@@ -91,7 +91,7 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET` | `/categories?month=YYYY-MM` | Liste des catégories avec leur total et leur proportion sur le mois |
+| `GET` | `/categories?month=YYYY-MM` | Liste des catégories avec leur total (`amount`) et leur part (`ratio`) sur le mois |
 | `POST` | `/categories` | Crée une catégorie |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |
 | `GET` | `/categories/{id}/expenses` | Dépenses d'une catégorie, tous mois confondus |
@@ -100,6 +100,8 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 | `GET` | `/summary?month=YYYY-MM` | Totaux du mois, avec et sans les dépenses obligatoires |
 
 Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
+
+Le `ratio` d'une catégorie est son total divisé par le total du mois hors catégorie « Obligatoire », entre 0 et 1, non arrondi (l'arrondi du pourcentage est fait par le client). La catégorie « Obligatoire » a toujours un `ratio` de 0, et un mois sans dépense donne 0 pour toutes les catégories.
 
 Les erreurs ont toutes la forme `{ "message": "..." }`. Le détail complet est dans [`openapi.yaml`](openapi.yaml).
 
