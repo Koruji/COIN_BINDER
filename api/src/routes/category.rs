@@ -156,23 +156,24 @@ pub async fn modify_category(
     AppJson(payload): AppJson<UpdateCategory>,
 ) -> Result<Json<Category>, AppError> {
     let label = validate_label(&payload.label)?;
+    let own_month = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT month FROM category WHERE id = ? AND user_id = ?",
+    )
+    .bind(id)
+    .bind(auth_user.user_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
 
-    let labels =
-        sqlx::query_scalar::<_, String>("SELECT label FROM category WHERE user_id = ? AND id != ?")
-            .bind(auth_user.user_id)
-            .bind(id)
-            .fetch_all(&state.pool)
-            .await?;
+    let existing = sqlx::query_as::<_, (String, Option<String>)>(
+        "SELECT label, month FROM category WHERE user_id = ? AND id != ?")
+    .bind(auth_user.user_id)
+    .bind(id)
+    .fetch_all(&state.pool)
+    .await?;
 
-    if labels
-        .iter()
-        .any(|existing| existing.trim().to_lowercase() == label.to_lowercase())
-    {
-        return Err(AppError::Conflict(
-            "Une catégorie porte déjà ce nom".to_string(),
-        ));
-    }
-
+    has_name_conflict(&existing, &label, own_month.as_deref())?;
+    
     let category = sqlx::query_as::<_, Category>(
         "UPDATE category SET label = ? WHERE id = ? AND user_id = ? RETURNING *",
     )

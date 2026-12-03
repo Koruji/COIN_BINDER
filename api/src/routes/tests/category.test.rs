@@ -242,6 +242,70 @@ async fn rejects_a_recurring_category_named_like_a_one_month_one() {
 }
 
 #[tokio::test]
+async fn keeps_the_month_when_renaming_a_one_month_category() {
+    let state = state().await;
+    let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let renamed = rename(&state, gifts.id, "Fêtes").await.unwrap();
+
+    assert_eq!(renamed.label, "Fêtes");
+    assert_eq!(renamed.month.as_deref(), Some("2026-12"));
+}
+
+#[tokio::test]
+async fn accepts_renaming_a_one_month_category_like_one_of_another_month() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+    let party = create_in(&state, "Fêtes", Some("2027-03")).await.unwrap();
+
+    let result = rename(&state, party.id, "cadeaux").await;
+
+    assert!(result.is_ok());
+}
+
+#[tokio::test]
+async fn rejects_renaming_a_one_month_category_like_one_of_the_same_month() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+    let party = create_in(&state, "Fêtes", Some("2026-12")).await.unwrap();
+
+    let result = rename(&state, party.id, "Cadeaux").await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn rejects_renaming_a_one_month_category_like_a_recurring_one() {
+    let state = state().await;
+    create(&state, "Courses").await.unwrap();
+    let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let result = rename(&state, gifts.id, "Courses").await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn rejects_renaming_a_recurring_category_like_a_one_month_one() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+    let food = create(&state, "Courses").await.unwrap();
+
+    let result = rename(&state, food.id, "Cadeaux").await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn returns_not_found_when_renaming_a_missing_category() {
+    let state = state().await;
+
+    let result = rename(&state, 9999, "Cadeaux").await;
+
+    assert!(matches!(result, Err(AppError::NotFound)));
+}
+
+#[tokio::test]
 async fn rejects_a_missing_or_invalid_month() {
     let state = state().await;
 
