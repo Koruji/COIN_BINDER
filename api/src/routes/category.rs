@@ -64,10 +64,11 @@ pub async fn list_category(
     let categories = sqlx::query_as::<_, Category>(
         "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0) AS amount, c.month, c.created_at 
             FROM category c LEFT JOIN expense e ON e.category_id = c.id AND e.month = ? 
-            WHERE c.user_id = ? GROUP BY c.id ORDER BY c.id",
+            WHERE c.user_id = ? AND (c.month IS NULL OR c.month = ?) GROUP BY c.id ORDER BY c.id",
     )
     .bind(&month)
     .bind(auth_user.user_id)
+    .bind(&month)
     .fetch_all(&state.pool)
     .await?;
 
@@ -173,7 +174,7 @@ pub async fn modify_category(
     .await?;
 
     has_name_conflict(&existing, &label, own_month.as_deref())?;
-    
+
     let category = sqlx::query_as::<_, Category>(
         "UPDATE category SET label = ? WHERE id = ? AND user_id = ? RETURNING *",
     )

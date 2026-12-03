@@ -182,6 +182,60 @@ async fn returns_zero_ratios_when_the_month_has_no_expenses() {
 }
 
 #[tokio::test]
+async fn lists_a_one_month_category_only_on_its_month() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let before = list(&state, "2026-11").await.unwrap();
+    let during = list(&state, "2026-12").await.unwrap();
+    let after = list(&state, "2027-01").await.unwrap();
+
+    assert!(before.is_empty());
+    assert_eq!(during.len(), 1);
+    assert!(after.is_empty());
+}
+
+#[tokio::test]
+async fn lists_a_recurring_category_on_every_month() {
+    let state = state().await;
+    create(&state, "Courses").await.unwrap();
+
+    for month in ["2026-11", "2026-12", "2027-01"] {
+        assert_eq!(list(&state, month).await.unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn computes_ratios_with_the_one_month_categories_of_the_month_only() {
+    let state = state().await;
+    let food = create(&state, "Courses").await.unwrap();
+    let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    spend(&state, food.id, 300, "2026-12").await;
+    spend(&state, gifts.id, 100, "2026-12").await;
+    spend(&state, food.id, 200, "2027-01").await;
+
+    let december: Vec<(String, f64)> = list(&state, "2026-12")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|category| (category.label, category.ratio))
+        .collect();
+    let january: Vec<(String, f64)> = list(&state, "2027-01")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|category| (category.label, category.ratio))
+        .collect();
+
+    assert_eq!(
+        december,
+        vec![("Courses".to_string(), 0.75), ("Cadeaux".to_string(), 0.25)]
+    );
+    assert_eq!(january, vec![("Courses".to_string(), 1.0)]);
+}
+
+#[tokio::test]
 async fn keeps_the_month_of_a_one_month_category() {
     let state = state().await;
 
