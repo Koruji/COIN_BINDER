@@ -167,7 +167,8 @@ pub async fn modify_category(
     .ok_or(AppError::NotFound)?;
 
     let existing = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT label, month FROM category WHERE user_id = ? AND id != ?")
+        "SELECT label, month FROM category WHERE user_id = ? AND id != ?",
+    )
     .bind(auth_user.user_id)
     .bind(id)
     .fetch_all(&state.pool)
