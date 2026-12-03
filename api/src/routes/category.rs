@@ -35,6 +35,23 @@ fn is_mandatory(label: &str) -> bool {
     label.trim().to_lowercase() == MANDATORY_LABEL
 }
 
+fn has_name_conflict(
+    existing: &[(String, Option<String>)],
+    label: &str,
+    month: Option<&str>,
+) -> Result<(), AppError> {
+    if existing.iter().any(|(existing_label, existing_month)| {
+        existing_label.trim().to_lowercase() == label.to_lowercase()
+            && (existing_month.is_none() || month.is_none() || existing_month.as_deref() == month)
+    }) {
+        return Err(AppError::Conflict(
+            "Une catégorie porte déjà ce nom".to_string(),
+        ));
+    }
+
+    Ok(())
+}
+
 // ---------------- ENDPOINTS ---------------- //
 pub async fn list_category(
     State(state): State<AppState>,
@@ -91,25 +108,25 @@ pub async fn create_category(
 ) -> Result<(StatusCode, Json<Category>), AppError> {
     let label = validate_label(&payload.label)?;
 
-    let labels = sqlx::query_scalar::<_, String>("SELECT label FROM category WHERE user_id = ?")
-        .bind(auth_user.user_id)
-        .fetch_all(&state.pool)
-        .await?;
-
-    if labels
-        .iter()
-        .any(|existing| existing.trim().to_lowercase() == label.to_lowercase())
-    {
-        return Err(AppError::Conflict(
-            "Une catégorie porte déjà ce nom".to_string(),
-        ));
+    if let Some(month) = &payload.month {
+        validate_month(month)?;
     }
 
+    let existing = sqlx::query_as::<_, (String, Option<String>)>(
+        "SELECT label, month FROM category WHERE user_id = ?",
+    )
+    .bind(auth_user.user_id)
+    .fetch_all(&state.pool)
+    .await?;
+
+    has_name_conflict(&existing, &label, payload.month.as_deref())?;
+
     let category = sqlx::query_as::<_, Category>(
-        "INSERT INTO category (user_id, label) VALUES (?, ?) RETURNING *",
+        "INSERT INTO category (user_id, label, month) VALUES (?, ?, ?) RETURNING *",
     )
     .bind(auth_user.user_id)
     .bind(label)
+    .bind(payload.month)
     .fetch_one(&state.pool)
     .await?;
 

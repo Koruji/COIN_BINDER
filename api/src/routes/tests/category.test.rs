@@ -16,14 +16,22 @@ fn user() -> AuthUser {
     }
 }
 
-async fn create(state: &AppState, label: &str) -> Result<Category, AppError> {
+async fn create_in(
+    state: &AppState,
+    label: &str,
+    month: Option<&str>,
+) -> Result<Category, AppError> {
     let payload = NewCategory {
         label: label.to_string(),
-        month: None
+        month: month.map(str::to_string),
     };
     create_category(State(state.clone()), user(), AppJson(payload))
         .await
         .map(|(_, Json(category))| category)
+}
+
+async fn create(state: &AppState, label: &str) -> Result<Category, AppError> {
+    create_in(state, label, None).await
 }
 
 async fn rename(state: &AppState, id: i64, label: &str) -> Result<Category, AppError> {
@@ -171,6 +179,66 @@ async fn returns_zero_ratios_when_the_month_has_no_expenses() {
         .collect();
 
     assert_eq!(result, vec![(0, 0.0), (0, 0.0)]);
+}
+
+#[tokio::test]
+async fn keeps_the_month_of_a_one_month_category() {
+    let state = state().await;
+
+    let one_month = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+    let recurring = create(&state, "Courses").await.unwrap();
+
+    assert_eq!(one_month.month.as_deref(), Some("2026-12"));
+    assert_eq!(recurring.month, None);
+}
+
+#[tokio::test]
+async fn rejects_an_invalid_month_on_creation() {
+    let state = state().await;
+
+    let result = create_in(&state, "Cadeaux", Some("2026-13")).await;
+
+    assert!(matches!(result, Err(AppError::Validation(_))));
+}
+
+#[tokio::test]
+async fn accepts_the_same_label_on_one_month_categories_of_different_months() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let result = create_in(&state, "cadeaux", Some("2027-03")).await;
+
+    assert!(result.is_ok());
+}
+
+#[tokio::test]
+async fn rejects_the_same_label_on_one_month_categories_of_the_same_month() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let result = create_in(&state, "Cadeaux", Some("2026-12")).await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn rejects_a_one_month_category_named_like_a_recurring_one() {
+    let state = state().await;
+    create(&state, "Courses").await.unwrap();
+
+    let result = create_in(&state, "Courses", Some("2026-12")).await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn rejects_a_recurring_category_named_like_a_one_month_one() {
+    let state = state().await;
+    create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
+
+    let result = create(&state, "Cadeaux").await;
+
+    assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
 #[tokio::test]
