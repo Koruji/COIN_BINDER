@@ -19,6 +19,7 @@ fn user() -> AuthUser {
 async fn create(state: &AppState, label: &str) -> Result<Category, AppError> {
     let payload = NewCategory {
         label: label.to_string(),
+        month: None
     };
     create_category(State(state.clone()), user(), AppJson(payload))
         .await

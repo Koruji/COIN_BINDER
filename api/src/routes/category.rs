@@ -45,7 +45,7 @@ pub async fn list_category(
     validate_month(&month)?;
 
     let categories = sqlx::query_as::<_, Category>(
-        "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0) AS amount, c.created_at 
+        "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0) AS amount, c.month, c.created_at 
             FROM category c LEFT JOIN expense e ON e.category_id = c.id AND e.month = ? 
             WHERE c.user_id = ? GROUP BY c.id ORDER BY c.id",
     )
@@ -75,6 +75,7 @@ pub async fn list_category(
                 label: category.label,
                 amount: category.amount,
                 ratio,
+                month: category.month,
                 created_at: category.created_at,
             }
         })
