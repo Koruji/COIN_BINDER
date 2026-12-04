@@ -19,6 +19,7 @@ const category: CategoryRow = {
   name: "CIVIC",
   amount: 15700,
   ratio: 1,
+  month: null,
   expenses: [
     { id: 10, label: "Essence", amount: 5700, month: "2026-11" },
     { id: 11, label: "Garage", amount: 10000, month: "2026-11" },
@@ -274,6 +275,7 @@ describe("[integration] ManageExpenses", () => {
       name: "FOOD",
       amount: 0,
       ratio: 0,
+      month: null,
       expenses: [],
     };
     const categories = [category, food];

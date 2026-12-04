@@ -21,7 +21,7 @@ describe("[integration] AddCategoryForm", () => {
     await render(<AddCategoryForm onCreated={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), label);
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.getByText(message)).toBeOnTheScreen();
     expect(mockCreateCategory).not.toHaveBeenCalled();
@@ -31,7 +31,7 @@ describe("[integration] AddCategoryForm", () => {
     const user = userEvent.setup();
     await render(<AddCategoryForm onCreated={jest.fn()} />);
 
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
     await user.type(screen.getByLabelText("Nom de la catégorie"), "L");
 
     expect(screen.queryByText("Le nom de la catégorie est obligatoire")).not.toBeOnTheScreen();
@@ -45,12 +45,13 @@ describe("[integration] AddCategoryForm", () => {
       user_id: 1,
       label: "Abonnements",
       amount: 0,
+      month: null,
       created_at: "2026-10-01T09:32:00Z",
     });
     await render(<AddCategoryForm onCreated={onCreated} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "  Abonnements ");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Abonnements" });
     expect(onCreated).toHaveBeenCalledTimes(1);
@@ -63,7 +64,7 @@ describe("[integration] AddCategoryForm", () => {
     await render(<AddCategoryForm onCreated={onCreated} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Loisirs");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.getByText("Une catégorie porte déjà ce nom")).toBeOnTheScreen();
     expect(onCreated).not.toHaveBeenCalled();
@@ -75,8 +76,63 @@ describe("[integration] AddCategoryForm", () => {
     await render(<AddCategoryForm onCreated={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Loisirs");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.getByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
+  });
+
+  describe("with a month", () => {
+    const created = { id: 4, user_id: 1, label: "Cadeaux", amount: 0, month: "2026-12", created_at: "2026-12-01T00:00:00Z" };
+
+    test("offers a recurring and a one-month choice, recurring by default", async () => {
+      await render(<AddCategoryForm onCreated={jest.fn()} month="2026-12" />);
+
+      expect(screen.getByRole("radio", { name: "Récurrente" })).toBeChecked();
+      expect(screen.getByRole("radio", { name: "Ponctuelle" })).not.toBeChecked();
+      expect(screen.getByText("Ponctuelle · déc. 2026")).toBeOnTheScreen();
+    });
+
+    test("creates a recurring category without month by default", async () => {
+      const user = userEvent.setup();
+      mockCreateCategory.mockResolvedValue({ ...created, month: null });
+      await render(<AddCategoryForm onCreated={jest.fn()} month="2026-12" />);
+
+      await user.type(screen.getByLabelText("Nom de la catégorie"), "Cadeaux");
+      await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
+
+      expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Cadeaux" });
+    });
+
+    test("creates a one-month category on the given month", async () => {
+      const user = userEvent.setup();
+      mockCreateCategory.mockResolvedValue(created);
+      await render(<AddCategoryForm onCreated={jest.fn()} month="2026-12" />);
+
+      await user.press(screen.getByRole("radio", { name: "Ponctuelle" }));
+      await user.type(screen.getByLabelText("Nom de la catégorie"), "Cadeaux");
+      await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
+
+      expect(screen.getByRole("radio", { name: "Ponctuelle" })).toBeChecked();
+      expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Cadeaux", month: "2026-12" });
+    });
+
+    test("sends no month again after switching back to recurring", async () => {
+      const user = userEvent.setup();
+      mockCreateCategory.mockResolvedValue({ ...created, month: null });
+      await render(<AddCategoryForm onCreated={jest.fn()} month="2026-12" />);
+
+      await user.press(screen.getByRole("radio", { name: "Ponctuelle" }));
+      await user.press(screen.getByRole("radio", { name: "Récurrente" }));
+      await user.type(screen.getByLabelText("Nom de la catégorie"), "Cadeaux");
+      await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
+
+      expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Cadeaux" });
+    });
+  });
+
+  test("hides the choice when no month is given", async () => {
+    await render(<AddCategoryForm onCreated={jest.fn()} />);
+
+    expect(screen.queryByRole("radiogroup")).not.toBeOnTheScreen();
   });
 });
