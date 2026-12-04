@@ -9,6 +9,7 @@ const categories: CategoryRow[] = [
     name: "CIVIC",
     amount: 24682,
     ratio: 0.45,
+    month: null,
     expenses: [
       { id: 1, label: "Assurance voiture", amount: 6894, month: "2026-10" },
       { id: 2, label: "Assurance voiture", amount: 8894, month: "2026-10" },
@@ -20,6 +21,7 @@ const categories: CategoryRow[] = [
     name: "Sorties, events",
     amount: 20000,
     ratio: 0.37,
+    month: null,
     expenses: [{ id: 1, label: "Concert", amount: 20000, month: "2026-10" }],
   },
   {
@@ -27,6 +29,7 @@ const categories: CategoryRow[] = [
     name: "Vêtements",
     amount: 10000,
     ratio: 0.18,
+    month: null,
     expenses: [{ id: 1, label: "Veste", amount: 10000, month: "2026-10" }],
   },
 ];
@@ -76,7 +79,7 @@ describe("[integration] CategoriesCard + CategoryBar", () => {
   });
 
   test("shows a singular label and a zero total when there are no expenses", async () => {
-    await render(<CategoriesCard categories={[{ id: 1, name: "Vide", amount: 0, ratio: 0, expenses: [] }]} total={0} />);
+    await render(<CategoriesCard categories={[{ id: 1, name: "Vide", amount: 0, ratio: 0, month: null, expenses: [] }]} total={0} />);
 
     expect(screen.getByText("1 catégorie")).toBeOnTheScreen();
     expect(screen.getAllByText("0,00")).toHaveLength(2);

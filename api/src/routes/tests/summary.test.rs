@@ -23,6 +23,7 @@ async fn state() -> AppState {
 async fn spend(state: &AppState, label: &str, amount: i64) {
     let payload = NewCategory {
         label: label.to_string(),
+        month: None,
     };
     let (_, Json(category)) = create_category(State(state.clone()), user(), AppJson(payload))
         .await

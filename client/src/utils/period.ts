@@ -10,6 +10,11 @@ const MONTH_NAMES = [
     "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE",
 ];
 
+const SHORT_MONTH_NAMES = [
+    "Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin",
+    "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc.",
+];
+
 export function currentPeriod(now: Date = new Date()): Period {
     return { month: now.getMonth(), year: now.getFullYear() };
 }
@@ -20,6 +25,11 @@ export function formatPeriod(period: Period): string {
 
 export function toIsoMonth(period: Period): string {
     return `${period.year}-${String(period.month + 1).padStart(2, "0")}`;
+}
+
+export function formatMonthShort(isoMonth: string): string {
+    const [year, month] = isoMonth.split("-");
+    return `${SHORT_MONTH_NAMES[Number(month) - 1]} ${year}`;
 }
 
 export function isInPeriod(isoMonth: string, period: Period): boolean {

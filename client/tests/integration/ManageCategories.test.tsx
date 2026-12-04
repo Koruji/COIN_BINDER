@@ -22,18 +22,19 @@ const oneOtherMonth = "1 dépense sur un autre mois sera aussi concernée par ce
 const twoOtherMonths = "2 dépenses sur d'autres mois seront aussi concernées par ce choix.";
 
 const categories: CategoryRow[] = [
-  { id: 1, name: "Obligatoire", amount: 0, ratio: 0, expenses: [] },
+  { id: 1, name: "Obligatoire", amount: 0, ratio: 0, month: null, expenses: [] },
   {
     id: 2,
     name: "Loisirs",
     amount: 1200,
     ratio: 1,
+    month: null,
     expenses: [
       { id: 10, label: "Cinéma", amount: 1200, month: "2026-10" },
       { id: 11, label: "Concert", amount: 4000, month: "2026-11" },
     ],
   },
-  { id: 3, name: "Vide", amount: 0, ratio: 0, expenses: [] },
+  { id: 3, name: "Vide", amount: 0, ratio: 0, month: null, expenses: [] },
 ];
 
 function waitFor(duration: number) {
@@ -60,6 +61,32 @@ describe("[integration] ManageCategories", () => {
     expect(screen.getByText("Vide")).toBeOnTheScreen();
     expect(screen.getByText("0 dépense")).toBeOnTheScreen();
     expect(screen.queryByText("Obligatoire")).not.toBeOnTheScreen();
+  });
+
+  test("shows the month of a one-month category only", async () => {
+    await render(
+      <ManageCategories
+        period={december}
+        categories={[...categories, { id: 4, name: "Cadeaux", amount: 0, ratio: 0, month: "2026-12", expenses: [] }]}
+        onChanged={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Cadeaux")).toBeOnTheScreen();
+    expect(screen.getByText("Déc. 2026")).toBeOnTheScreen();
+    expect(screen.getAllByText("Déc. 2026")).toHaveLength(1);
+  });
+
+  test("creates a one-month category on the displayed month", async () => {
+    const user = userEvent.setup();
+    mockCreateCategory.mockResolvedValue({ id: 5, user_id: 1, label: "Cadeaux", amount: 0, month: "2026-12", created_at: "2026-12-01T00:00:00Z" });
+    await render(<ManageCategories period={december} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("radio", { name: "Ponctuelle" }));
+    await user.type(screen.getByLabelText("Nom de la catégorie"), "Cadeaux");
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
+
+    expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Cadeaux", month: "2026-12" });
   });
 
   test("deletes a category without expenses directly", async () => {
@@ -136,6 +163,7 @@ describe("[integration] ManageCategories", () => {
       user_id: 1,
       label: "Obligatoire",
       amount: 0,
+      month: null,
       created_at: "2026-10-01T00:00:00Z",
     });
     mockUpdateExpense.mockResolvedValue({} as never);
@@ -192,13 +220,13 @@ describe("[integration] ManageCategories", () => {
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
     await user.press(screen.getByRole("button", { name: "Supprimer Vide" }));
 
     expect(screen.queryByText("Échec de l’ajout")).not.toBeOnTheScreen();
     expect(screen.getAllByText(/Impossible de joindre le serveur/)).toHaveLength(1);
 
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.queryByText("Échec · Réessayer")).not.toBeOnTheScreen();
     expect(screen.getAllByText(/Impossible de joindre le serveur/)).toHaveLength(1);
@@ -225,7 +253,7 @@ describe("[integration] ManageCategories", () => {
     await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.getByText("Échec de l’ajout")).toBeOnTheScreen();
     expect(screen.getByText("Impossible de joindre le serveur. Vérifie ta connexion puis réessaie.")).toBeOnTheScreen();
@@ -257,7 +285,7 @@ describe("[integration] ManageCategories", () => {
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "Abonnements");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     await waitFor(LOADER_DELAY);
 
@@ -303,7 +331,7 @@ describe("[integration] ManageCategories", () => {
     await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
 
     await user.type(screen.getByLabelText("Nom de la catégorie"), "obligatoire");
-    await user.press(screen.getByRole("button", { name: "Ajouter" }));
+    await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(screen.getByText("Le nom « Obligatoire » est réservé")).toBeOnTheScreen();
     expect(mockCreateCategory).not.toHaveBeenCalled();

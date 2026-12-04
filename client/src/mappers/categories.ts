@@ -8,6 +8,7 @@ export function toCategoryRow(category: MonthlyCategory, expenses: Expense[] = [
         name: category.label,
         amount: category.amount,
         ratio: category.ratio,
+        month: category.month,
         expenses: expenses.map(toExpenseRow),
     };
 }

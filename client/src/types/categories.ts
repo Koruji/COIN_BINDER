@@ -5,6 +5,7 @@ export type Category = {
   user_id: number,
   label: string,
   amount: number,
+  month: string | null,
   created_at: string
 }
 
@@ -13,7 +14,8 @@ export type MonthlyCategory = Category & {
 }
 
 export type NewCategory = {
-  label: string
+  label: string,
+  month?: string
 }
 
 export type UpdateCategory = {
@@ -25,5 +27,6 @@ export type CategoryRow = {
   name: string;
   amount: number;
   ratio: number;
+  month: string | null;
   expenses: ExpenseRow[]
 };
