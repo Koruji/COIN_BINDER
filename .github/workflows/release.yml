@@ -1,0 +1,157 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check versions match the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compare the tag with every versioned file
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          api=$(grep -m1 '^version' api/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          client=$(node -p "require('./client/package.json').version")
+          app=$(node -p "require('./client/app.json').expo.version")
+          openapi=$(grep -m1 -E '^\s+version:' openapi.yaml | sed -E 's/.*version:\s*//' | tr -d "\"'\r")
+          echo "tag=$tag api=$api client=$client app=$app openapi=$openapi"
+          for v in "$api" "$client" "$app" "$openapi"; do
+            if [ "$v" != "$tag" ]; then
+              echo "A version does not match the tag $GITHUB_REF_NAME."
+              exit 1
+            fi
+          done
+
+  api:
+    name: Build API (Linux x86_64)
+    needs: check-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+
+      - name: Test
+        working-directory: api
+        run: cargo test --locked
+
+      - name: Build release binary
+        working-directory: api
+        run: cargo build --release --locked
+
+      - name: Package
+        run: |
+          name="coin-binder-api-${GITHUB_REF_NAME}-linux-x86_64"
+          mkdir "$name"
+          cp api/target/release/coin_binder_rust "$name/"
+          cp -r api/migrations "$name/migrations"
+          tar -czf "$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api
+          path: coin-binder-api-*.tar.gz
+          if-no-files-found: error
+
+  client-web:
+    name: Build client (web)
+    needs: check-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup client
+        uses: ./.github/actions/setup-client
+
+      - name: Test
+        working-directory: client
+        run: npm run test:ci
+
+      - name: Export web build
+        working-directory: client
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'http://localhost:3000' }}
+        run: npx expo export --platform web
+
+      - name: Package
+        run: |
+          name="coin-binder-web-${GITHUB_REF_NAME}"
+          tar -czf "$name.tar.gz" -C client/dist .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: coin-binder-web-*.tar.gz
+          if-no-files-found: error
+
+  e2e:
+    name: E2E (Playwright, web)
+    needs: check-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+
+      - name: Setup client
+        uses: ./.github/actions/setup-client
+
+      - name: Install e2e dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e tests
+        working-directory: e2e
+        run: npm test
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [api, client-web, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          files: dist/*.tar.gz
