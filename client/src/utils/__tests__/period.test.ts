@@ -1,5 +1,5 @@
 import { CategoryRow } from "@/types/categories";
-import { currentPeriod, filterByPeriod, formatPeriod, isInPeriod, toIsoMonth } from "../period";
+import { currentPeriod, filterByPeriod, formatMonthShort, formatPeriod, isInPeriod, toIsoMonth } from "../period";
 
 describe("currentPeriod", () => {
     test.each([
@@ -18,6 +18,16 @@ describe("formatPeriod", () => {
         [{ month: 11, year: 2027 }, "DÉCEMBRE 2027"],
     ])("%o -> %s", (period, expected) => {
         expect(formatPeriod(period)).toBe(expected);
+    });
+});
+
+describe("formatMonthShort", () => {
+    test.each([
+        ["2026-01", "Janv. 2026"],
+        ["2026-08", "Août 2026"],
+        ["2027-12", "Déc. 2027"],
+    ])("%s -> %s", (isoMonth, expected) => {
+        expect(formatMonthShort(isoMonth)).toBe(expected);
     });
 });
 
@@ -51,6 +61,7 @@ describe("filterByPeriod", () => {
             name: "Courses",
             amount: 0,
             ratio: 0,
+            month: null,
             expenses: [
                 { id: 1, label: "Carrefour", amount: 54.3, month: "2026-10" },
                 { id: 2, label: "Lidl", amount: 32.6, month: "2026-11" },
@@ -61,6 +72,7 @@ describe("filterByPeriod", () => {
             name: "Abonnements",
             amount: 0,
             ratio: 0,
+            month: null,
             expenses: [{ id: 3, label: "Netflix", amount: 13.49, month: "2026-11" }],
         },
     ];

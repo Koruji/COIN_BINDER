@@ -16,6 +16,7 @@ async fn setup() -> (AppState, i64) {
     };
     let payload = NewCategory {
         label: "Courses".to_string(),
+        month: None,
     };
     let (_, Json(category)) = create_category(State(state.clone()), user(), AppJson(payload))
         .await

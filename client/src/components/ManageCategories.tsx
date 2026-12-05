@@ -25,7 +25,7 @@ import {
   errorDetail,
   retryLabel,
 } from "@/utils/errors";
-import { isInPeriod, Period } from "@/utils/period";
+import { formatMonthShort, isInPeriod, Period, toIsoMonth } from "@/utils/period";
 
 type ManageCategoriesProps = {
   categories: CategoryRow[];
@@ -105,6 +105,24 @@ function createStyles(scale: number, colors: Palette) {
     },
     deleteDisabled: {
       opacity: 0.45,
+    },
+    nameLine: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: s(6),
+    },
+    tag: {
+      paddingHorizontal: s(7),
+      paddingVertical: s(1),
+      borderWidth: 1,
+      borderColor: colors.categories,
+      borderRadius: s(99),
+    },
+    tagText: {
+      color: colors.categories,
+      fontFamily: fonts.monoSemiBold,
+      fontSize: s(10),
     },
     name: {
       color: colors.text,
@@ -324,6 +342,7 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
         onPendingChange={changePending}
         onFailureChange={setAddFailure}
         reservedLabel={MANDATORY_CATEGORY}
+        month={toIsoMonth(period)}
       />
       <Text style={styles.section}>Catégories existantes</Text>
       <View style={styles.rows}>
@@ -336,7 +355,14 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
             {manageable.map((category) => (
               <View key={category.id} style={styles.row}>
                 <View style={styles.rowInfo}>
-                  <Text style={styles.name}>{category.name}</Text>
+                  <View style={styles.nameLine}>
+                    <Text style={styles.name}>{category.name}</Text>
+                    {category.month ? (
+                      <View style={styles.tag}>
+                        <Text style={styles.tagText}>{formatMonthShort(category.month)}</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
                 </View>
                 <Pressable

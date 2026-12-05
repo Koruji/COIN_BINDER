@@ -28,6 +28,7 @@ const categories: CategoryRow[] = [
     name: "Courses",
     amount: 8690,
     ratio: 0.87,
+    month: null,
     expenses: [
       { id: 1, label: "Carrefour", amount: 5430, month: "2026-10" },
       { id: 2, label: "Lidl", amount: 3260, month: "2026-10" },
@@ -38,6 +39,7 @@ const categories: CategoryRow[] = [
     name: "Abonnements",
     amount: 1349,
     ratio: 0.13,
+    month: null,
     expenses: [{ id: 3, label: "Netflix", amount: 1349, month: "2026-10" }],
   },
 ];
@@ -204,6 +206,7 @@ describe("[integration] Index screen + useCategories", () => {
           name: "Courses",
           amount,
           ratio: 1,
+          month: null,
           expenses: [{ id: 1, label: "Carrefour", amount, month }],
         },
       ],
@@ -309,6 +312,7 @@ describe("[integration] Index screen + useCategories", () => {
           name: "Obligatoire",
           amount: 36900,
           ratio: 0,
+          month: null,
           expenses: [{ id: 1, label: "Loyer", amount: 36900, month: "2026-10" }],
         },
         ...categories,

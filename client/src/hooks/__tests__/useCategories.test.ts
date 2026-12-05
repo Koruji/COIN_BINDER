@@ -26,6 +26,7 @@ const makeCategory = (id: number, label: string, amount = 0): MonthlyCategory =>
   label,
   amount,
   ratio: 0,
+  month: null,
   created_at: "2026-10-01T00:00:00Z",
 });
 
@@ -75,9 +76,10 @@ describe("useCategories", () => {
         name: "Courses",
         amount: 5430,
         ratio: 0,
+        month: null,
         expenses: [{ id: 10, label: "Expense 10", amount: 5430, month: "2026-10" }],
       },
-      { id: 2, name: "Abonnements", amount: 0, ratio: 0, expenses: [] },
+      { id: 2, name: "Abonnements", amount: 0, ratio: 0, month: null, expenses: [] },
     ]);
     expect(result.current.summary).toEqual(summary);
     expect(mockGetCategories).toHaveBeenCalledWith("2026-10");
@@ -118,7 +120,7 @@ describe("useCategories", () => {
     });
 
     expect(result.current.error).toBeNull();
-    expect(result.current.categories).toEqual([{ id: 1, name: "Courses", amount: 0, ratio: 0, expenses: [] }]);
+    expect(result.current.categories).toEqual([{ id: 1, name: "Courses", amount: 0, ratio: 0, month: null, expenses: [] }]);
   });
 
   it("keeps the data and the error until the retry answers", async () => {
@@ -177,7 +179,7 @@ describe("useCategories", () => {
       resolveFirst([makeCategory(1, "Outdated")]);
     });
 
-    expect(result.current.categories).toEqual([{ id: 2, name: "Recent", amount: 0, ratio: 0, expenses: [] }]);
+    expect(result.current.categories).toEqual([{ id: 2, name: "Recent", amount: 0, ratio: 0, month: null, expenses: [] }]);
     expect(result.current.loading).toBe(false);
   });
 

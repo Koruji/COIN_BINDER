@@ -10,9 +10,10 @@ import Animated, {
 
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
-import { blend } from "@/utils/color";
+import { blend, oneMonthShade } from "@/utils/color";
 import { ExpenseRow } from "@/types/expenses";
 import { clamp, formatAmount } from "@/utils/amount";
+import { formatMonthShort } from "@/utils/period";
 
 type CategoryBarProps = {
   name: string;
@@ -21,18 +22,19 @@ type CategoryBarProps = {
   expenses?: ExpenseRow[];
   onManageExpenses?: () => void;
   color?: string;
+  month?: string | null;
 };
 
 const arrowDown = require("../../assets/images/arrow-drop-down.svg");
 
 const DURATION = 280;
 
-function createStyles(scale: number, color: string, colors: Palette) {
+function createStyles(scale: number, color: string, colors: Palette, oneMonth: boolean) {
   const s = (value: number) => scaled(value, scale);
 
   return StyleSheet.create({
     container: {
-      backgroundColor: blend(color, colors.card, 0.5),
+      backgroundColor: blend(color, colors.card, oneMonth ? 0.25 : 0.5),
       borderRadius: s(radii.small),
       overflow: "hidden",
     },
@@ -44,11 +46,30 @@ function createStyles(scale: number, color: string, colors: Palette) {
       paddingLeft: s(10),
       paddingRight: s(6),
     },
-    name: {
+    nameLine: {
       flex: 5,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: s(6),
+    },
+    name: {
+      flexShrink: 1,
       color: colors.text,
       fontFamily: fonts.monoBold,
       fontSize: s(12),
+    },
+    tag: {
+      paddingHorizontal: s(7),
+      paddingVertical: s(1),
+      borderWidth: 1,
+      borderColor: color,
+      borderRadius: s(99),
+    },
+    tagText: {
+      color,
+      fontFamily: fonts.monoSemiBold,
+      fontSize: s(10),
     },
     track: {
       flex: 6,
@@ -60,7 +81,7 @@ function createStyles(scale: number, color: string, colors: Palette) {
     },
     fill: {
       height: "100%",
-      backgroundColor: color,
+      backgroundColor: oneMonth ? oneMonthShade(color, colors.card) : color,
       borderRadius: s(4),
     },
     amount: {
@@ -152,13 +173,15 @@ export function CategoryBar({
   expenses = [],
   onManageExpenses,
   color,
+  month,
 }: CategoryBarProps) {
   const scale = useScale();
   const colors = useColors();
+  const oneMonth = Boolean(month);
   const barColor = color ?? colors.categories;
   const styles = useMemo(
-    () => createStyles(scale, barColor, colors),
-    [scale, barColor, colors],
+    () => createStyles(scale, barColor, colors, oneMonth),
+    [scale, barColor, colors, oneMonth],
   );
   const progress = clamp(ratio, 0, 1);
 
@@ -189,9 +212,20 @@ export function CategoryBar({
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
+        <View style={styles.nameLine}>
+          <Text
+            style={styles.name}
+            numberOfLines={2}
+            accessibilityLabel={oneMonth ? `${name}, catégorie ponctuelle` : undefined}
+          >
+            {name}
+          </Text>
+          {month ? (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{formatMonthShort(month)}</Text>
+            </View>
+          ) : null}
+        </View>
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${progress * 100}%` }]} />
         </View>

@@ -11,3 +11,7 @@ export function blend(foreground: string, background: string, ratio: number) {
   );
   return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
+
+export function oneMonthShade(color: string, background: string) {
+  return blend(color, background, 0.65);
+}

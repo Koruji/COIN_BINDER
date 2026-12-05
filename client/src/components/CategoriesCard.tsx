@@ -133,6 +133,7 @@ export function CategoriesCard({
             expenses={category.expenses}
             onManageExpenses={() => onManageExpenses?.({ id: category.id, name: category.name })}
             color={cardColor}
+            month={category.month}
           />
         ))}
       </View>

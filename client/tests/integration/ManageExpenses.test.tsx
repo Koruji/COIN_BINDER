@@ -19,6 +19,7 @@ const category: CategoryRow = {
   name: "CIVIC",
   amount: 15700,
   ratio: 1,
+  month: null,
   expenses: [
     { id: 10, label: "Essence", amount: 5700, month: "2026-11" },
     { id: 11, label: "Garage", amount: 10000, month: "2026-11" },
@@ -52,6 +53,22 @@ describe("[integration] ManageExpenses", () => {
     expect(screen.getByText("57,00")).toBeOnTheScreen();
     expect(screen.getByText("Garage")).toBeOnTheScreen();
     expect(screen.getByText("100,00")).toBeOnTheScreen();
+  });
+
+  test("shows a Ponctuelle tag on the count line of a one-month category only", async () => {
+    const { rerender } = await render(
+      <ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />,
+    );
+
+    expect(screen.queryByText("Ponctuelle")).not.toBeOnTheScreen();
+
+    const oneMonth = { ...category, month: "2026-11" };
+    await rerender(
+      <ManageExpenses category={oneMonth} categories={[oneMonth]} period={period} onChanged={jest.fn()} />,
+    );
+
+    expect(screen.getByText("Ponctuelle")).toBeOnTheScreen();
+    expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
   });
 
   test("shows the empty state without expenses", async () => {
@@ -274,6 +291,7 @@ describe("[integration] ManageExpenses", () => {
       name: "FOOD",
       amount: 0,
       ratio: 0,
+      month: null,
       expenses: [],
     };
     const categories = [category, food];
