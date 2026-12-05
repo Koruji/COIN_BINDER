@@ -55,6 +55,22 @@ describe("[integration] ManageExpenses", () => {
     expect(screen.getByText("100,00")).toBeOnTheScreen();
   });
 
+  test("shows a Ponctuelle tag on the count line of a one-month category only", async () => {
+    const { rerender } = await render(
+      <ManageExpenses category={category} categories={[category]} period={period} onChanged={jest.fn()} />,
+    );
+
+    expect(screen.queryByText("Ponctuelle")).not.toBeOnTheScreen();
+
+    const oneMonth = { ...category, month: "2026-11" };
+    await rerender(
+      <ManageExpenses category={oneMonth} categories={[oneMonth]} period={period} onChanged={jest.fn()} />,
+    );
+
+    expect(screen.getByText("Ponctuelle")).toBeOnTheScreen();
+    expect(screen.getByText("2 dépenses")).toBeOnTheScreen();
+  });
+
   test("shows the empty state without expenses", async () => {
     await render(
       <ManageExpenses

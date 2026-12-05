@@ -49,6 +49,23 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoBold,
       fontSize: s(12),
     },
+    countLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: s(6),
+    },
+    tag: {
+      paddingHorizontal: s(7),
+      paddingVertical: s(1),
+      borderWidth: 1,
+      borderColor: colors.categories,
+      borderRadius: s(99),
+    },
+    tagText: {
+      color: colors.categories,
+      fontFamily: fonts.monoSemiBold,
+      fontSize: s(10),
+    },
     period: {
       color: colors.secondaryText,
       fontFamily: fonts.monoRegular,
@@ -311,7 +328,14 @@ export function ManageExpenses({ category, categories, period, onChanged }: Mana
     <View style={styles.container}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
+          <View style={styles.countLine}>
+            <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
+            {category.month ? (
+              <View style={styles.tag}>
+                <Text style={styles.tagText}>Ponctuelle</Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={styles.period}>{formatPeriod(period)}</Text>
         </View>
         <Text style={styles.total}>{formatAmount(category.amount)}</Text>
