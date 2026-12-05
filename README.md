@@ -121,6 +121,12 @@ cd client
 npm test              # tests unitaires
 npm run test:int      # tests d'intégration
 npm run test:coverage # couverture
+
+# E2E (web, Playwright)
+cd e2e
+npm install
+npx playwright install chromium
+npm test              # lance l'API et le client web, ou réutilise ceux déjà démarrés
 ```
 
 La CI ([`.github/workflows`](.github/workflows)) exécute ces vérifications sur chaque pull request.
