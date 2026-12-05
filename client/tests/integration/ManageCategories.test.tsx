@@ -1,6 +1,6 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 
-import { createCategory, deleteCategory } from "@/api/categories";
+import { createCategory, deleteCategory, updateCategory } from "@/api/categories";
 import { ApiError, NetworkError } from "@/api/errors";
 import { updateExpense } from "@/api/expenses";
 import { ManageCategories } from "@/components/ManageCategories";
@@ -12,6 +12,7 @@ jest.mock("@/api/expenses");
 
 const mockCreateCategory = jest.mocked(createCategory);
 const mockDeleteCategory = jest.mocked(deleteCategory);
+const mockUpdateCategory = jest.mocked(updateCategory);
 const mockUpdateExpense = jest.mocked(updateExpense);
 
 const october = { month: 9, year: 2026 };
@@ -87,6 +88,83 @@ describe("[integration] ManageCategories", () => {
     await user.press(screen.getByRole("button", { name: "Ajouter la catégorie" }));
 
     expect(mockCreateCategory).toHaveBeenCalledWith({ label: "Cadeaux", month: "2026-12" });
+  });
+
+  test("renames a category in place and refreshes the list", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockUpdateCategory.mockResolvedValue({ id: 2, user_id: 1, label: "Sorties", amount: 0, month: null, created_at: "" });
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Renommer Loisirs" }));
+
+    expect(screen.getByText("En modification")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Nouveau nom de Loisirs")).toHaveDisplayValue("Loisirs");
+
+    await user.clear(screen.getByLabelText("Nouveau nom de Loisirs"));
+    await user.type(screen.getByLabelText("Nouveau nom de Loisirs"), "  Sorties ");
+    await user.press(screen.getByRole("button", { name: "Valider le nouveau nom de Loisirs" }));
+
+    expect(mockUpdateCategory).toHaveBeenCalledWith(2, { label: "Sorties" });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("En modification")).not.toBeOnTheScreen();
+  });
+
+  test("cancels a rename without calling the API", async () => {
+    const user = userEvent.setup();
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Renommer Loisirs" }));
+    await user.type(screen.getByLabelText("Nouveau nom de Loisirs"), "x");
+    await user.press(screen.getByRole("button", { name: "Annuler la modification de Loisirs" }));
+
+    expect(mockUpdateCategory).not.toHaveBeenCalled();
+    expect(screen.getByText("Loisirs")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Nouveau nom de Loisirs")).not.toBeOnTheScreen();
+  });
+
+  test("closes the rename without calling the API when the name is unchanged", async () => {
+    const user = userEvent.setup();
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Renommer Loisirs" }));
+    await user.press(screen.getByRole("button", { name: "Valider le nouveau nom de Loisirs" }));
+
+    expect(mockUpdateCategory).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Nouveau nom de Loisirs")).not.toBeOnTheScreen();
+  });
+
+  test("refuses a blank or reserved name without calling the API", async () => {
+    const user = userEvent.setup();
+    await render(<ManageCategories period={october} categories={categories} onChanged={jest.fn()} />);
+
+    await user.press(screen.getByRole("button", { name: "Renommer Loisirs" }));
+    await user.clear(screen.getByLabelText("Nouveau nom de Loisirs"));
+    await user.press(screen.getByRole("button", { name: "Valider le nouveau nom de Loisirs" }));
+
+    expect(screen.getByText("Le nom de la catégorie est obligatoire")).toBeOnTheScreen();
+
+    await user.type(screen.getByLabelText("Nouveau nom de Loisirs"), "obligatoire");
+    await user.press(screen.getByRole("button", { name: "Valider le nouveau nom de Loisirs" }));
+
+    expect(screen.getByText("Le nom « Obligatoire » est réservé")).toBeOnTheScreen();
+    expect(mockUpdateCategory).not.toHaveBeenCalled();
+  });
+
+  test("keeps the rename open and shows the API message when the name is already used", async () => {
+    const user = userEvent.setup();
+    const onChanged = jest.fn();
+    mockUpdateCategory.mockRejectedValue(new ApiError(409, "Une catégorie porte déjà ce nom"));
+    await render(<ManageCategories period={october} categories={categories} onChanged={onChanged} />);
+
+    await user.press(screen.getByRole("button", { name: "Renommer Loisirs" }));
+    await user.clear(screen.getByLabelText("Nouveau nom de Loisirs"));
+    await user.type(screen.getByLabelText("Nouveau nom de Loisirs"), "Vide");
+    await user.press(screen.getByRole("button", { name: "Valider le nouveau nom de Loisirs" }));
+
+    expect(screen.getByText("Une catégorie porte déjà ce nom")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Nouveau nom de Loisirs")).toBeOnTheScreen();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   test("deletes a category without expenses directly", async () => {

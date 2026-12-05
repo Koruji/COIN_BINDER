@@ -4,6 +4,8 @@ export const icons = {
   add: require("bootstrap-icons/icons/plus-circle.svg"),
   edit: require("bootstrap-icons/icons/pen-fill.svg"),
   alert: require("bootstrap-icons/icons/exclamation-square-fill.svg"),
+  confirm: require("bootstrap-icons/icons/check-lg.svg"),
+  close: require("bootstrap-icons/icons/x-lg.svg"),
 };
 
 export const navIcons = {
