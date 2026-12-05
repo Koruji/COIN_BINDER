@@ -141,6 +141,37 @@ async fn applies_the_label_rules_when_renaming() {
 }
 
 #[tokio::test]
+async fn keeps_the_original_label_when_renaming_fails() {
+    let state = state().await;
+    create(&state, "Courses").await.unwrap();
+    let other = create(&state, "Loisirs").await.unwrap();
+
+    let duplicate = rename(&state, other.id, "courses").await;
+    let blank = rename(&state, other.id, " ").await;
+
+    assert!(matches!(duplicate, Err(AppError::Conflict(_))));
+    assert!(matches!(blank, Err(AppError::Validation(_))));
+    assert_eq!(labels(&state).await, vec!["Courses", "Loisirs"]);
+}
+
+#[tokio::test]
+async fn keeps_the_expenses_unchanged_when_renaming() {
+    let state = state().await;
+    let food = create(&state, "Courses").await.unwrap();
+    spend(&state, food.id, 300, "2026-11").await;
+    spend(&state, food.id, 200, "2026-11").await;
+
+    let renamed = rename(&state, food.id, "Alimentation").await.unwrap();
+
+    let categories = list(&state, "2026-11").await.unwrap();
+    assert_eq!(renamed.id, food.id);
+    assert_eq!(expense_count(&state).await, 2);
+    assert_eq!(categories.len(), 1);
+    assert_eq!(categories[0].label, "Alimentation");
+    assert_eq!(categories[0].amount, 500);
+}
+
+#[tokio::test]
 async fn computes_amounts_and_ratios_for_the_month() {
     let state = state().await;
     let mandatory = create(&state, "Obligatoire").await.unwrap();

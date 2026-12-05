@@ -1,8 +1,8 @@
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { createCategory, deleteCategory } from "@/api/categories";
+import { createCategory, deleteCategory, updateCategory } from "@/api/categories";
 import { updateExpense } from "@/api/expenses";
 import { AddCategoryForm, CategoryFailure } from "@/components/AddCategoryForm";
 import { CoinLoader } from "@/components/CoinLoader";
@@ -17,6 +17,7 @@ import {
   formatExpenseCount,
   isMandatoryCategory,
   MANDATORY_CATEGORY,
+  validateCategoryLabel,
 } from "@/utils/categories";
 import {
   actionErrorMessage,
@@ -139,6 +140,76 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoSemiBold,
       fontSize: s(12),
     },
+    actions: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginRight: -s(6),
+    },
+    action: {
+      padding: s(6),
+    },
+    actionIcon: {
+      width: s(16),
+      height: s(16),
+    },
+    editRow: {
+      flexDirection: "column",
+      alignItems: "stretch",
+      justifyContent: "center",
+      gap: s(6),
+      paddingVertical: s(10),
+    },
+    editLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: s(8),
+    },
+    editInput: {
+      flex: 1,
+      minWidth: 0,
+      height: s(40),
+      paddingHorizontal: s(12),
+      color: colors.text,
+      fontFamily: fonts.monoBold,
+      fontSize: s(14),
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: s(radii.small),
+    },
+    editButton: {
+      width: s(40),
+      height: s(40),
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: s(radii.small),
+    },
+    confirmButton: {
+      backgroundColor: colors.categories,
+    },
+    cancelButton: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    editButtonIcon: {
+      width: s(18),
+      height: s(18),
+    },
+    editingLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: s(4),
+    },
+    editingIcon: {
+      width: s(11),
+      height: s(11),
+    },
+    editingText: {
+      color: colors.categories,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(11),
+    },
     empty: {
       color: colors.secondaryText,
       fontFamily: fonts.monoRegular,
@@ -185,10 +256,15 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
   const [adding, setAdding] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [addFailure, setAddFailure] = useState<CategoryFailure | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const busy = running !== null;
   const showBusy = useDelayedFlag(busy);
   const shownRunning = showBusy ? running : null;
   const showAdding = useDelayedFlag(adding !== null);
+  const showRenaming = useDelayedFlag(renaming);
   const manageable = categories.filter((category) => !isMandatoryCategory(category.name));
   const otherMonthsCount =
     pending?.expenses.filter((expense) => !isInPeriod(expense.month, period)).length ?? 0;
@@ -214,6 +290,56 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
     setPending(null);
     setFailure(null);
     onChanged();
+  }
+
+  function startEdit(category: CategoryRow) {
+    if (renaming) return;
+    setEditingId(category.id);
+    setDraft(category.name);
+    setRenameError(null);
+    setFailure(null);
+  }
+
+  function stopEdit() {
+    if (renaming) return;
+    setEditingId(null);
+    setRenameError(null);
+  }
+
+  function changeDraft(value: string) {
+    setDraft(value);
+    setRenameError(null);
+  }
+
+  async function submitRename(category: CategoryRow) {
+    if (renaming) return;
+    const invalid = validateCategoryLabel(draft);
+    if (invalid) {
+      setRenameError(invalid);
+      return;
+    }
+    const label = draft.trim();
+    if (isMandatoryCategory(label)) {
+      setRenameError(`Le nom « ${MANDATORY_CATEGORY} » est réservé`);
+      return;
+    }
+    if (label === category.name) {
+      stopEdit();
+      return;
+    }
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      await updateCategory(category.id, { label });
+      setEditingId(null);
+      onChanged();
+    } catch (e) {
+      const error = describeError(e);
+      setRenameError(actionErrorMessage(error, "Renommage impossible.", "Renommage non confirmé."));
+      if (error.kind === "missing" || error.kind === "timeout") onChanged();
+    } finally {
+      setRenaming(false);
+    }
   }
 
   function askDelete(category: CategoryRow) {
@@ -352,50 +478,143 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
           ) : null
         ) : (
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {manageable.map((category) => (
-              <View key={category.id} style={styles.row}>
-                <View style={styles.rowInfo}>
-                  <View style={styles.nameLine}>
-                    <Text style={styles.name}>{category.name}</Text>
-                    {category.month ? (
-                      <View style={styles.tag}>
-                        <Text style={styles.tagText}>{formatMonthShort(category.month)}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    failure?.kind === category.id && failure.error.kind !== "input"
-                      ? `${rowFailureLabel(failure.error)} : ${category.name}`
-                      : `Supprimer ${category.name}`
-                  }
-                  disabled={busy}
-                  onPress={() => askDelete(category)}
-                  hitSlop={8}
-                >
-                  {shownRunning === category.id ? (
-                    <View style={styles.deleting}>
-                      <CoinLoader size={22} />
-                      <Text style={styles.deleteText}>Suppression…</Text>
+            {manageable.map((category) => {
+              const rowFailed = failure?.kind === category.id && failure.error.kind !== "input";
+              const deleting = shownRunning === category.id;
+
+              if (category.id === editingId) {
+                return (
+                  <View key={category.id} style={[styles.row, styles.pendingRow, styles.editRow]}>
+                    <View style={styles.editLine}>
+                      <TextInput
+                        accessibilityLabel={`Nouveau nom de ${category.name}`}
+                        style={styles.editInput}
+                        value={draft}
+                        onChangeText={changeDraft}
+                        autoFocus
+                        returnKeyType="done"
+                        editable={!renaming}
+                        onSubmitEditing={() => submitRename(category)}
+                      />
+                      {showRenaming ? (
+                        <CoinLoader size={28} />
+                      ) : (
+                        <>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Valider le nouveau nom de ${category.name}`}
+                            disabled={renaming}
+                            onPress={() => submitRename(category)}
+                            style={[styles.editButton, styles.confirmButton]}
+                          >
+                            <Image
+                              source={icons.confirm}
+                              tintColor={colors.onColor}
+                              style={styles.editButtonIcon}
+                            />
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Annuler la modification de ${category.name}`}
+                            disabled={renaming}
+                            onPress={stopEdit}
+                            style={[styles.editButton, styles.cancelButton]}
+                          >
+                            <Image
+                              source={icons.close}
+                              tintColor={colors.text}
+                              style={styles.editButtonIcon}
+                            />
+                          </Pressable>
+                        </>
+                      )}
                     </View>
-                  ) : failure?.kind === category.id && failure.error.kind !== "input" ? (
-                    <View style={styles.deleting}>
-                      <Image source={icons.alert} tintColor={colors.danger} style={styles.alertIcon} />
-                      <Text style={[styles.deleteText, styles.retryText]}>
-                        {rowFailureLabel(failure.error)}
+                    <View style={styles.editingLine}>
+                      <Image
+                        source={icons.edit}
+                        tintColor={colors.categories}
+                        style={styles.editingIcon}
+                      />
+                      <Text style={styles.editingText}>
+                        {showRenaming ? "Modification…" : "En modification"}
                       </Text>
                     </View>
+                  </View>
+                );
+              }
+
+              return (
+                <View key={category.id} style={styles.row}>
+                  <View style={styles.rowInfo}>
+                    <View style={styles.nameLine}>
+                      <Text style={styles.name}>{category.name}</Text>
+                      {category.month ? (
+                        <View style={styles.tag}>
+                          <Text style={styles.tagText}>{formatMonthShort(category.month)}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.count}>{formatExpenseCount(category.expenses.length)}</Text>
+                  </View>
+                  {deleting || rowFailed ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        rowFailed && failure
+                          ? `${rowFailureLabel(failure.error)} : ${category.name}`
+                          : `Supprimer ${category.name}`
+                      }
+                      disabled={busy}
+                      onPress={() => askDelete(category)}
+                      hitSlop={8}
+                    >
+                      {deleting ? (
+                        <View style={styles.deleting}>
+                          <CoinLoader size={22} />
+                          <Text style={styles.deleteText}>Suppression…</Text>
+                        </View>
+                      ) : failure ? (
+                        <View style={styles.deleting}>
+                          <Image
+                            source={icons.alert}
+                            tintColor={colors.danger}
+                            style={styles.alertIcon}
+                          />
+                          <Text style={[styles.deleteText, styles.retryText]}>
+                            {rowFailureLabel(failure.error)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
                   ) : (
-                    <Text style={[styles.deleteText, showBusy && styles.deleteDisabled]}>
-                      Supprimer
-                    </Text>
+                    <View style={[styles.actions, showBusy && styles.deleteDisabled]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Renommer ${category.name}`}
+                        disabled={busy || renaming}
+                        onPress={() => startEdit(category)}
+                        style={styles.action}
+                      >
+                        <Image source={icons.edit} tintColor={colors.text} style={styles.actionIcon} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Supprimer ${category.name}`}
+                        disabled={busy}
+                        onPress={() => askDelete(category)}
+                        style={styles.action}
+                      >
+                        <Image
+                          source={icons.trash}
+                          tintColor={colors.danger}
+                          style={styles.actionIcon}
+                        />
+                      </Pressable>
+                    </View>
                   )}
-                </Pressable>
-              </View>
-            ))}
+                </View>
+              );
+            })}
           </ScrollView>
         )}
         {showAdding ? (
@@ -428,6 +647,7 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
       </View>
       {addFailure ? <Message text={errorDetail(addFailure.error)} /> : null}
       {failure && failedCategory ? <Message text={errorDetail(failure.error)} /> : null}
+      {renameError ? <Message text={renameError} /> : null}
     </View>
   );
 }
