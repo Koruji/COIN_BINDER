@@ -47,6 +47,8 @@ cargo run
 
 L'API écoute sur `http://localhost:3000`. La base SQLite et ses migrations sont créées automatiquement au premier démarrage.
 
+Sans Rust installé en local, ou si la compilation est bloquée, l'API peut tourner dans Docker (`docker compose up api`, même port).
+
 Variable optionnelle (voir [`api/.env.example`](api/.env.example)) :
 
 | Variable | Défaut |
@@ -121,7 +123,15 @@ cd client
 npm test              # tests unitaires
 npm run test:int      # tests d'intégration
 npm run test:coverage # couverture
+
+# E2E (web, Playwright)
+cd e2e
+npm install
+npx playwright install chromium
+npm test              # lance l'API et le client web, ou réutilise ceux déjà démarrés
 ```
+
+En local, les e2e utilisent le service Docker `api-e2e` (port 3100, base `api/e2e.db`), séparé de la base de développement. Détails dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Tests-e2e).
 
 La CI ([`.github/workflows`](.github/workflows)) exécute ces vérifications sur chaque pull request.
 

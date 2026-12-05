@@ -1,4 +1,28 @@
 services:
+  api:
+    image: rust:latest
+    working_dir: /app
+    command: cargo run
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./api:/app
+      - api_target:/app/target
+      - cargo_registry:/usr/local/cargo/registry
+
+  api-e2e:
+    image: rust:latest
+    working_dir: /app
+    command: cargo run
+    environment:
+      DATABASE_URL: sqlite://e2e.db
+    ports:
+      - "3100:3000"
+    volumes:
+      - ./api:/app
+      - api_target:/app/target
+      - cargo_registry:/usr/local/cargo/registry
+
   swagger:
     image: swaggerapi/swagger-ui
     ports:
@@ -7,3 +31,7 @@ services:
       SWAGGER_JSON: /openapi.yaml
     volumes:
       - ./openapi.yaml:/openapi.yaml:ro
+
+volumes:
+  api_target:
+  cargo_registry:
