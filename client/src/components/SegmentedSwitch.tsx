@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -14,6 +15,7 @@ export type SegmentedOption<T extends string> = {
   value: T;
   label: string;
   accessibilityLabel?: string;
+  color?: string;
 };
 
 type SegmentedSwitchProps<T extends string> = {
@@ -93,9 +95,12 @@ export function SegmentedSwitch<T extends string>({
   }, [index, position]);
 
   const thumbWidth = innerWidth / 2;
+  const firstColor = options[0].color ?? switchColor;
+  const secondColor = options[1].color ?? switchColor;
   const thumbStyle = useAnimatedStyle(() => ({
     width: thumbWidth,
     transform: [{ translateX: position.value * thumbWidth }],
+    backgroundColor: interpolateColor(position.value, [0, 1], [firstColor, secondColor]),
   }));
 
   function measure(event: LayoutChangeEvent) {
@@ -122,7 +127,7 @@ export function SegmentedSwitch<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.option,
-              innerWidth === 0 && selected && { backgroundColor: switchColor, borderRadius: scaled(radii.small - 2, scale) },
+              innerWidth === 0 && selected && { backgroundColor: option.color ?? switchColor, borderRadius: scaled(radii.small - 2, scale) },
             ]}
           >
             <Text

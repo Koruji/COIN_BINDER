@@ -10,6 +10,7 @@ import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
 import { validateCategoryLabel } from "@/utils/categories";
+import { oneMonthShade } from "@/utils/color";
 import { AppError, describeError, errorDetail } from "@/utils/errors";
 import { formatMonthShort } from "@/utils/period";
 
@@ -180,6 +181,7 @@ export function AddCategoryForm({
               value: "one-month",
               label: `Ponctuelle · ${formatMonthShort(month).toLowerCase()}`,
               accessibilityLabel: "Ponctuelle",
+              color: oneMonthShade(formColor, colors.card),
             },
           ]}
         />

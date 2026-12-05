@@ -10,7 +10,7 @@ import Animated, {
 
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
-import { blend } from "@/utils/color";
+import { blend, oneMonthShade } from "@/utils/color";
 import { ExpenseRow } from "@/types/expenses";
 import { clamp, formatAmount } from "@/utils/amount";
 import { formatMonthShort } from "@/utils/period";
@@ -81,7 +81,7 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
     },
     fill: {
       height: "100%",
-      backgroundColor: oneMonth ? blend(color, colors.card, 0.65) : color,
+      backgroundColor: oneMonth ? oneMonthShade(color, colors.card) : color,
       borderRadius: s(4),
     },
     amount: {
