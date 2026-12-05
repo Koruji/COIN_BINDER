@@ -85,6 +85,27 @@ describe("[integration] CategoriesCard + CategoryBar", () => {
     expect(screen.getAllByText("0,00")).toHaveLength(2);
   });
 
+  test("announces a one-month category as such, and only that one", async () => {
+    const withOneMonth: CategoryRow[] = [
+      ...categories,
+      { id: 4, name: "Cadeaux", amount: 5000, ratio: 0.1, month: "2026-12", expenses: [] },
+    ];
+    await render(<CategoriesCard categories={withOneMonth} total={59682} />);
+
+    expect(screen.getByLabelText("Cadeaux, catégorie ponctuelle")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("CIVIC, catégorie ponctuelle")).not.toBeOnTheScreen();
+  });
+
+  test("shows the month tag next to the name of a one-month category only", async () => {
+    const withOneMonth: CategoryRow[] = [
+      ...categories,
+      { id: 4, name: "Cadeaux", amount: 5000, ratio: 0.1, month: "2026-12", expenses: [] },
+    ];
+    await render(<CategoriesCard categories={withOneMonth} total={59682} />);
+
+    expect(screen.getAllByText("Déc. 2026")).toHaveLength(1);
+  });
+
   test("shows the empty state with a manage button when there is no category", async () => {
     const onManageCategories = jest.fn();
     const user = userEvent.setup();
