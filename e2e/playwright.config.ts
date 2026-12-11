@@ -29,7 +29,7 @@ export default defineConfig({
       url: `http://localhost:${apiPort}/health`,
       reuseExistingServer: !CI,
       timeout: 300_000,
-      env: { DATABASE_URL: "sqlite://e2e.db" },
+            env: { DATABASE_URL: "sqlite://e2e.db", CLIENT_ORIGIN: `http://localhost:${clientPort}` },
     },
     {
       command: `npx expo start --web --port ${clientPort}`,

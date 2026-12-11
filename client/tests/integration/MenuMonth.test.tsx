@@ -10,6 +10,9 @@ import { useCategories } from "@/hooks/useCategories";
 jest.mock("expo-router/build/testing-library/mocks", () => ({}));
 jest.mock("@/hooks/useCategories");
 jest.mock("@/hooks/useSideNav", () => ({ useSideNav: () => false }));
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ signOut: jest.fn() }),
+}));
 
 const mockUseCategories = jest.mocked(useCategories);
 

@@ -1,5 +1,5 @@
 import { ApiError, NetworkError, TimeoutError } from "@/api/errors";
-import { request, REQUEST_TIMEOUT } from "@/api/request";
+import { request, REQUEST_TIMEOUT, setUnauthorizedHandler } from "@/api/request";
 
 const mockFetch = jest.fn();
 
@@ -36,6 +36,32 @@ describe("request", () => {
 
     await expect(result).rejects.toBeInstanceOf(ApiError);
     await expect(result).rejects.toMatchObject({ status: 404, message: "ressource introuvable" });
+  });
+
+  it("sends the session cookie", async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+
+    await request("GET", "/me");
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      "http://api.test/me",
+      expect.objectContaining({ credentials: "include" }),
+    );
+  });
+
+  it("reports a lost session on a 401 only", async () => {
+    const onUnauthorized = jest.fn();
+    setUnauthorizedHandler(onUnauthorized);
+
+    mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => null });
+    await expect(request("GET", "/categories/9")).rejects.toBeInstanceOf(ApiError);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    mockFetch.mockResolvedValue({ ok: false, status: 401, json: async () => null });
+    await expect(request("GET", "/categories")).rejects.toBeInstanceOf(ApiError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+
+    setUnauthorizedHandler(undefined);
   });
 
   it("throws a network error when the server cannot be reached", async () => {
