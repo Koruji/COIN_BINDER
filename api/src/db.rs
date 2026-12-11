@@ -1,6 +1,6 @@
+use crate::password::hash_password;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use std::str::FromStr;
-use crate::password::hash_password;
 
 // Seul endroit (avec Cargo.toml) à changer pour passer sur un autre SGBD.
 pub type Db = SqlitePool;

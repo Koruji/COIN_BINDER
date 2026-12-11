@@ -3,7 +3,7 @@ use std::env;
 pub struct Config {
     pub database_url: String,
     pub account_email: Option<String>,
-    pub account_password: Option<String>
+    pub account_password: Option<String>,
 }
 
 impl Config {
@@ -14,10 +14,10 @@ impl Config {
         let account_email = env::var("ACCOUNT_EMAIL").ok();
         let account_password = env::var("ACCOUNT_PASSWORD").ok();
 
-        Config { 
+        Config {
             database_url,
             account_email,
-            account_password
+            account_password,
         }
     }
 }
