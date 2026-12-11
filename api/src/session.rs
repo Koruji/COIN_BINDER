@@ -1,4 +1,6 @@
 use argon2::password_hash::rand_core::{OsRng, RngCore};
+use axum::http::HeaderMap;
+use axum::http::header::COOKIE;
 use sha2::{Digest, Sha256};
 
 pub const COOKIE_NAME: &str = "session";
@@ -19,6 +21,17 @@ pub fn cookie(token: &str) -> String {
     format!(
         "{COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={DURATION_SECONDS}"
     )
+}
+
+pub fn token_from_headers(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|header| header.to_str().ok())
+        .flat_map(|header| header.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == COOKIE_NAME)
+        .map(|(_, token)| token)
 }
 
 fn to_hex(bytes: &[u8]) -> String {
