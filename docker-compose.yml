@@ -16,6 +16,7 @@ services:
     command: cargo run
     environment:
       DATABASE_URL: sqlite://e2e.db
+      CLIENT_ORIGIN: http://localhost:8082
     ports:
       - "3100:3000"
     volumes:
