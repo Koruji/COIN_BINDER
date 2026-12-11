@@ -6,6 +6,7 @@ mod db;
 mod error;
 mod json;
 mod models;
+mod password;
 mod routes;
 mod state;
 
@@ -18,6 +19,9 @@ async fn main() {
 
     let config = config::Config::from_env();
     let pool = db::create_pool(config.database_url.as_str()).await;
+    if let (Some(email), Some(password)) = (&config.account_email, &config.account_password) {
+        db::init_account(&pool, email, password).await;
+    }
 
     let app_state = AppState { pool };
 
