@@ -8,6 +8,7 @@ mod json;
 mod models;
 mod password;
 mod routes;
+mod session;
 mod state;
 
 use state::AppState;
@@ -27,6 +28,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health_check))
+        .route("/login", post(routes::auth::login))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),
