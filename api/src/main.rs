@@ -29,6 +29,8 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health_check))
         .route("/login", post(routes::auth::login))
+        .route("/logout", post(routes::auth::logout))
+        .route("/me", get(routes::auth::me))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),

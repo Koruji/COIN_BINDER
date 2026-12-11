@@ -23,6 +23,10 @@ pub fn cookie(token: &str) -> String {
     )
 }
 
+pub fn expired_cookie() -> String {
+    format!("{COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
+}
+
 pub fn token_from_headers(headers: &HeaderMap) -> Option<&str> {
     headers
         .get_all(COOKIE)

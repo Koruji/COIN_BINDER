@@ -1,3 +1,4 @@
+use crate::auth::AuthUser;
 use crate::error::AppError;
 use crate::json::AppJson;
 use crate::models::user::{Credentials, User};
@@ -7,6 +8,7 @@ use crate::state::AppState;
 use axum::Json;
 use axum::extract::State;
 use axum::http::header::SET_COOKIE;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse};
 use std::sync::LazyLock;
 
@@ -56,6 +58,36 @@ pub async fn login(
     Ok((
         AppendHeaders([(SET_COOKIE, session::cookie(&token))]),
         Json(user),
+    ))
+}
+
+pub async fn me(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+) -> Result<Json<User>, AppError> {
+    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = ?")
+        .bind(auth_user.user_id)
+        .fetch_one(&state.pool)
+        .await?;
+
+    Ok(Json(user))
+}
+
+pub async fn logout(
+    State(state): State<AppState>,
+    _auth_user: AuthUser,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, AppError> {
+    let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
+
+    sqlx::query("DELETE FROM session WHERE token_hash = ?")
+        .bind(session::hash_token(token))
+        .execute(&state.pool)
+        .await?;
+
+    Ok((
+        StatusCode::NO_CONTENT,
+        AppendHeaders([(SET_COOKIE, session::expired_cookie())]),
     ))
 }
 
