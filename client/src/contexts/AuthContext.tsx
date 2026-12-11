@@ -1,0 +1,94 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+
+import { getMe, login, logout } from "@/api/auth";
+import { ApiError } from "@/api/errors";
+import { setUnauthorizedHandler } from "@/api/request";
+import type { Credentials, User } from "@/types/user";
+import { AppError, describeError } from "@/utils/errors";
+
+type AuthState =
+  | { status: "loading" }
+  | { status: "anonymous" }
+  | { status: "authenticated"; user: User }
+  | { status: "unavailable"; error: AppError };
+
+type Auth = {
+  state: AuthState;
+  signIn: (credentials: Credentials) => Promise<void>;
+  signOut: () => Promise<void>;
+  retry: () => void;
+};
+
+const AuthContext = createContext<Auth | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AuthState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setState({ status: "anonymous" }));
+
+    return () => setUnauthorizedHandler(undefined);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const user = await getMe();
+
+        if (!cancelled) {
+          setState({ status: "authenticated", user });
+        }
+      } catch (e) {
+        if (cancelled) {
+          return;
+        }
+
+        if (e instanceof ApiError && e.status === 401) {
+          setState({ status: "anonymous" });
+        } else {
+          setState({ status: "unavailable", error: describeError(e) });
+        }
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  const signIn = useCallback(async (credentials: Credentials) => {
+    const user = await login(credentials);
+    setState({ status: "authenticated", user });
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await logout();
+    setState({ status: "anonymous" });
+  }, []);
+
+  const retry = useCallback(() => {
+    setState({ status: "loading" });
+    setAttempt((count) => count + 1);
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ state, signIn, signOut, retry }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): Auth {
+  const auth = useContext(AuthContext);
+
+  if (!auth) {
+    throw new Error("useAuth must be used inside AuthProvider");
+  }
+
+  return auth;
+}

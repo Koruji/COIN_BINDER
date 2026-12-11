@@ -6,7 +6,6 @@ export const REQUEST_TIMEOUT = 10000;
 
 let onUnauthorized: (() => void) | undefined;
 
-// Appelé dès que l'API répond 401 : la session est absente ou a expiré.
 export function setUnauthorizedHandler(handler: (() => void) | undefined) {
   onUnauthorized = handler;
 }
