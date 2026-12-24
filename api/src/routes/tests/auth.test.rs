@@ -1,12 +1,14 @@
 use super::*;
-use crate::db::{create_pool, init_account};
+use crate::db::create_pool;
 use axum::extract::FromRequestParts;
 use axum::http::Request;
 use axum::http::header::COOKIE;
 
 async fn state() -> AppState {
     let pool = create_pool("sqlite::memory:").await;
-    init_account(&pool, "john@example.com", "im-a-password").await;
+    create_user(&pool, "john@example.com", "im-a-password")
+        .await
+        .unwrap();
 
     AppState { pool }
 }
