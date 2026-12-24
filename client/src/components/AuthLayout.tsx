@@ -1,6 +1,13 @@
 import { Image } from "expo-image";
-import { ReactNode, useMemo } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ComponentRef, ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderCard } from "@/components/BinderCard";
@@ -70,12 +77,28 @@ export function AuthLayout({ title, children }: AuthLayoutProps) {
     [scale, colors, insets.top],
   );
 
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const showForm = useCallback(() => {
+    if (Keyboard.isVisible()) {
+      scroll.current?.scrollToEnd();
+    }
+  }, []);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidShow", showForm);
+    return () => subscription.remove();
+  }, [showForm]);
+
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onLayout={showForm}
+        onContentSizeChange={showForm}
+      >
         <Image source={coins} style={styles.coins} contentFit="contain" />
         <BinderCard
           title="Coin Binder"
