@@ -49,15 +49,12 @@ L'API écoute sur `http://localhost:3000`. La base SQLite et ses migrations sont
 
 Sans Rust installé en local, ou si la compilation est bloquée, l'API peut tourner dans Docker (`docker compose up api`, même port).
 
-Variable optionnelle (voir [`api/.env.example`](api/.env.example)) :
+Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api/.env.example)) :
 
-| Variable | Défaut |
-|---|---|
-| `DATABASE_URL` | `sqlite://coin_binder.db` |
-
-> Le CORS est ouvert à toutes les origines (configuration de développement, à restreindre avant la mise en production).
-
-> L'authentification n'est pas encore implémentée : toutes les requêtes sont faites avec un utilisateur factice (id `1`).
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DATABASE_URL` | `sqlite://coin_binder.db` | Base de données |
+| `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée par le CORS, sans `/` final |
 
 ### Client
 
@@ -75,7 +72,15 @@ Crée un fichier `client/.env` avec l'URL de l'API :
 EXPO_PUBLIC_API_URL=http://localhost:3000
 ```
 
-Selon la cible : `http://10.0.2.2:3000` sur un émulateur Android, l'IP locale de ta machine sur un téléphone physique.
+Cette adresse convient au web. Sur un téléphone ou un émulateur, la connexion demande une adresse en HTTPS, car le cookie de session est `Secure`. Un tunnel en fournit une :
+
+```bash
+docker run --rm cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:3000
+```
+
+Mets l'adresse `https://….trycloudflare.com` affichée dans `EXPO_PUBLIC_API_URL`, puis relance Expo. Elle change à chaque lancement et rend l'API accessible depuis Internet : ferme le tunnel après usage.
+
+Au premier lancement, crée un compte depuis l'écran de connexion.
 
 ### Documentation de l'API
 
@@ -93,6 +98,10 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 
 | Méthode | Route | Description |
 |---|---|---|
+| `POST` | `/register` | Crée un compte |
+| `POST` | `/login` | Ouvre une session et dépose son cookie |
+| `POST` | `/logout` | Ferme la session |
+| `GET` | `/me` | Profil de l'utilisateur connecté |
 | `GET` | `/categories?month=YYYY-MM` | Liste des catégories du mois (récurrentes et ponctuelles de ce mois) avec leur total (`amount`) et leur part (`ratio`) |
 | `POST` | `/categories` | Crée une catégorie, ponctuelle si `month` est fourni |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |
@@ -100,6 +109,8 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 | `POST` | `/categories/expenses` | Crée une dépense |
 | `GET` `PUT` `DELETE` | `/categories/expenses/{id}` | Lit, modifie, supprime une dépense |
 | `GET` | `/summary?month=YYYY-MM` | Totaux du mois, avec et sans les dépenses obligatoires |
+
+Les routes demandent une session, sauf `/register` et `/login` : sans session valide, elles répondent `401`. Chacun n'accède qu'à ses propres données. Les règles sont détaillées dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Authentification).
 
 Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules, sauf entre deux catégories ponctuelles de mois différents. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
 

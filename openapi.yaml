@@ -11,6 +11,51 @@ tags:
 security:
   - cookieAuth: []
 paths:
+  /register:
+    post:
+      tags:
+        - auth
+      summary: Create an account
+      description: Does not open a session, call /login afterwards.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccount'
+            example:
+              email: johndoe@example.com
+              password: im-a-password
+      responses:
+        '201':
+          description: Account created, without a response body
+        '400':
+          description: Invalid request, email or password length
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalidEmail:
+                  summary: Invalid email
+                  value:
+                    message: L’identifiant doit être une adresse email
+                passwordLength:
+                  summary: Password too short or too long
+                  value:
+                    message: Le mot de passe doit faire entre 12 et 128 caractères
+        '409':
+          description: Email already used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Un compte existe déjà avec cet identifiant
+        '500':
+          $ref: '#/components/responses/InternalError'
   /login:
     post:
       tags: 
@@ -559,6 +604,19 @@ components:
         type: integer
         format: int64
   schemas:
+    NewAccount:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Leading and trailing spaces are removed, case is ignored. Unique.
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
     Credentials:
       type: object
       required: [email, password]
