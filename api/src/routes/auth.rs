@@ -1,4 +1,5 @@
 use crate::auth::AuthUser;
+use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
 use crate::models::user::{Credentials, User};
@@ -14,6 +15,15 @@ use std::sync::LazyLock;
 
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| hash_password("dummy").expect("Can't hash the password"));
+
+pub async fn register(
+    State(state): State<AppState>,
+    AppJson(credentials): AppJson<Credentials>,
+) -> Result<StatusCode, AppError> {
+    create_user(&state.pool, &credentials.email, &credentials.password).await?;
+
+    Ok(StatusCode::CREATED)
+}
 
 pub async fn login(
     State(state): State<AppState>,

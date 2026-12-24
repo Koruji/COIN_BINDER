@@ -114,3 +114,38 @@ async fn logout_deletes_the_session_and_the_cookie() {
     let result = authenticate(&state, &headers).await;
     assert!(matches!(result, Err(AppError::Unauthorized)));
 }
+
+async fn sign_up(state: &AppState, email: &str, password: &str) -> StatusCode {
+    let credentials = Credentials {
+        email: email.to_string(),
+        password: password.to_string(),
+    };
+
+    register(State(state.clone()), AppJson(credentials))
+        .await
+        .into_response()
+        .status()
+}
+
+#[tokio::test]
+async fn registers_an_account_that_can_log_in() {
+    let state = state().await;
+
+    assert_eq!(
+        sign_up(&state, " Bob@Example.com ", "bob-password").await,
+        201
+    );
+
+    let response = attempt(&state, "bob@example.com", "bob-password").await;
+    assert_eq!(response.status(), 200);
+}
+
+#[tokio::test]
+async fn rejects_an_email_already_used() {
+    let state = state().await;
+
+    assert_eq!(
+        sign_up(&state, "JOHN@example.com", "other-password").await,
+        409
+    );
+}
