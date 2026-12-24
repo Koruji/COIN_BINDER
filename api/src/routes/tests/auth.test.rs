@@ -149,3 +149,20 @@ async fn rejects_an_email_already_used() {
         409
     );
 }
+
+#[tokio::test]
+async fn rejects_an_invalid_email_or_password() {
+    let state = state().await;
+    let too_long = "a".repeat(129);
+
+    for (email, password) in [
+        ("", "bob-password"),
+        ("bob", "bob-password"),
+        ("bob@", "bob-password"),
+        ("bob@example.com", ""),
+        ("bob@example.com", "too-short"),
+        ("bob@example.com", &too_long),
+    ] {
+        assert_eq!(sign_up(&state, email, password).await, 400);
+    }
+}

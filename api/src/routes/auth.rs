@@ -16,10 +16,37 @@ use std::sync::LazyLock;
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| hash_password("dummy").expect("Can't hash the password"));
 
+const PASSWORD_MIN_LENGTH: usize = 12;
+const PASSWORD_MAX_LENGTH: usize = 128;
+
+fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
+    let valid_email = matches!(
+        credentials.email.trim().split_once('@'),
+        Some((name, domain)) if !name.is_empty() && !domain.is_empty()
+    );
+
+    if !valid_email {
+        return Err(AppError::Validation(
+            "L’identifiant doit être une adresse email".to_string(),
+        ));
+    }
+
+    let length = credentials.password.chars().count();
+
+    if !(PASSWORD_MIN_LENGTH..=PASSWORD_MAX_LENGTH).contains(&length) {
+        return Err(AppError::Validation(format!(
+            "Le mot de passe doit faire entre {PASSWORD_MIN_LENGTH} et {PASSWORD_MAX_LENGTH} caractères"
+        )));
+    }
+
+    Ok(())
+}
+
 pub async fn register(
     State(state): State<AppState>,
     AppJson(credentials): AppJson<Credentials>,
 ) -> Result<StatusCode, AppError> {
+    validate_credentials(&credentials)?;
     create_user(&state.pool, &credentials.email, &credentials.password).await?;
 
     Ok(StatusCode::CREATED)
