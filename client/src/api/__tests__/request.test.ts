@@ -20,9 +20,15 @@ describe("request", () => {
   });
 
   it("returns the body of a successful response", async () => {
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: 1 }) });
+    mockFetch.mockResolvedValue({ ok: true, status: 200, text: async () => '{"id":1}' });
 
     await expect(request("GET", "/categories")).resolves.toEqual({ id: 1 });
+  });
+
+  it("accepts a successful response without a body", async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 201, text: async () => "" });
+
+    await expect(request("POST", "/register", {})).resolves.toBeUndefined();
   });
 
   it("throws the api message with its status", async () => {
@@ -39,7 +45,7 @@ describe("request", () => {
   });
 
   it("sends the session cookie", async () => {
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    mockFetch.mockResolvedValue({ ok: true, status: 200, text: async () => "{}" });
 
     await request("GET", "/me");
 

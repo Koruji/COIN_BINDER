@@ -16,6 +16,7 @@ beforeEach(() => {
   jest.mocked(useAuth).mockReturnValue({
     state: { status: "anonymous" },
     signIn,
+    signUp: jest.fn(),
     signOut: jest.fn(),
     retry: jest.fn(),
   });
@@ -30,7 +31,7 @@ async function fillAndSubmit(email: string, password: string) {
 
 describe("LoginScreen", () => {
   test("signs in with the typed credentials", async () => {
-    await render(<LoginScreen />);
+    await render(<LoginScreen onSignUp={jest.fn()} />);
 
     await fillAndSubmit("john@example.com", "im-a-password");
 
@@ -42,7 +43,7 @@ describe("LoginScreen", () => {
 
   test("shows the API message when the credentials are wrong", async () => {
     signIn.mockRejectedValue(new ApiError(401, "Identifiant ou mot de passe incorrect"));
-    await render(<LoginScreen />);
+    await render(<LoginScreen onSignUp={jest.fn()} />);
 
     await fillAndSubmit("john@example.com", "wrong");
 
@@ -50,7 +51,7 @@ describe("LoginScreen", () => {
   });
 
   test("asks for both fields before calling the API", async () => {
-    await render(<LoginScreen />);
+    await render(<LoginScreen onSignUp={jest.fn()} />);
 
     await userEvent.setup().press(screen.getByRole("button", { name: "Se connecter" }));
 
@@ -59,7 +60,7 @@ describe("LoginScreen", () => {
   });
 
   test("hides the password until asked to show it", async () => {
-    await render(<LoginScreen />);
+    await render(<LoginScreen onSignUp={jest.fn()} />);
 
     expect(screen.getByLabelText("Mot de passe").props.secureTextEntry).toBe(true);
 

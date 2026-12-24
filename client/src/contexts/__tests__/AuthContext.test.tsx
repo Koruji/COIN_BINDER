@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-import { getMe, login, logout } from "@/api/auth";
+import { getMe, login, logout, register } from "@/api/auth";
 import { ApiError, NetworkError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
 import { AuthProvider, useAuth } from "../AuthContext";
@@ -10,6 +10,7 @@ jest.mock("@/api/request");
 
 const mockGetMe = jest.mocked(getMe);
 const mockLogin = jest.mocked(login);
+const mockRegister = jest.mocked(register);
 const mockLogout = jest.mocked(logout);
 const mockSetHandler = jest.mocked(setUnauthorizedHandler);
 
@@ -67,6 +68,37 @@ describe("AuthContext", () => {
     await act(async () => {
       await result.current.signOut();
     });
+    expect(result.current.state.status).toBe("anonymous");
+  });
+
+  it("signs up then signs in with the same credentials", async () => {
+    const credentials = { email: user.email, password: "im-a-password" };
+    mockGetMe.mockRejectedValue(new ApiError(401, "non autorisé"));
+    mockRegister.mockResolvedValue();
+    mockLogin.mockResolvedValue(user);
+    const { result } = await renderAuth();
+
+    await act(async () => {
+      await result.current.signUp(credentials);
+    });
+
+    expect(mockRegister).toHaveBeenCalledWith(credentials);
+    expect(mockLogin).toHaveBeenCalledWith(credentials);
+    expect(result.current.state.status).toBe("authenticated");
+  });
+
+  it("does not sign in when the sign-up is refused", async () => {
+    mockGetMe.mockRejectedValue(new ApiError(401, "non autorisé"));
+    mockRegister.mockRejectedValue(new ApiError(409, "Un compte existe déjà"));
+    const { result } = await renderAuth();
+
+    await act(async () => {
+      await expect(
+        result.current.signUp({ email: user.email, password: "im-a-password" }),
+      ).rejects.toBeInstanceOf(ApiError);
+    });
+
+    expect(mockLogin).not.toHaveBeenCalled();
     expect(result.current.state.status).toBe("anonymous");
   });
 

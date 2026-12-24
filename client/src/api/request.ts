@@ -46,11 +46,9 @@ export async function request<T>(
       throw new ApiError(response.status, message);
     }
 
-    if (response.status === 204) {
-      return undefined as T;
-    }
+    const text = await response.text();
 
-    return await response.json();
+    return (text ? JSON.parse(text) : undefined) as T;
   } catch (e) {
     throw controller.signal.aborted ? new TimeoutError() : e;
   } finally {

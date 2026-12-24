@@ -18,7 +18,13 @@ const retry = jest.fn();
 const user = { id: 1, email: "john@example.com", created_at: "2026-10-01T00:00:00Z" };
 
 function renderGate(state: ReturnType<typeof useAuth>["state"]) {
-  mockUseAuth.mockReturnValue({ state, retry, signIn: jest.fn(), signOut: jest.fn() });
+  mockUseAuth.mockReturnValue({
+    state,
+    retry,
+    signIn: jest.fn(),
+    signUp: jest.fn(),
+    signOut: jest.fn(),
+  });
 
   return render(<AuthGate />);
 }

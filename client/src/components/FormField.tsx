@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { ComponentRef, Ref, useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, TextInputProps, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 
 import { icons } from "@/constants/icons";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
@@ -9,6 +9,7 @@ import { scaled, useScale } from "@/hooks/useScale";
 type FormFieldProps = Omit<TextInputProps, "secureTextEntry" | "placeholder"> & {
   label: string;
   secret?: boolean;
+  titled?: boolean;
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
@@ -33,6 +34,13 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.titleRegular,
       fontSize: s(14),
     },
+    title: {
+      paddingHorizontal: s(2),
+      paddingBottom: s(6),
+      color: colors.secondaryText,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(12),
+    },
     toggle: {
       paddingHorizontal: s(10),
     },
@@ -43,18 +51,18 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function FormField({ label, secret = false, ...inputProps }: FormFieldProps) {
+export function FormField({ label, secret = false, titled = false, ...inputProps }: FormFieldProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [revealed, setRevealed] = useState(false);
 
-  return (
+  const field = (
     <View style={styles.field}>
       <TextInput
         {...inputProps}
         accessibilityLabel={label}
-        placeholder={label}
+        placeholder={titled ? undefined : label}
         placeholderTextColor={colors.muted}
         secureTextEntry={secret && !revealed}
         style={styles.input}
@@ -74,6 +82,15 @@ export function FormField({ label, secret = false, ...inputProps }: FormFieldPro
           />
         </Pressable>
       ) : null}
+    </View>
+  );
+
+  if (!titled) return field;
+
+  return (
+    <View>
+      <Text style={styles.title}>{label}</Text>
+      {field}
     </View>
   );
 }

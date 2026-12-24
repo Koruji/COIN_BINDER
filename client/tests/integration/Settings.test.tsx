@@ -16,6 +16,7 @@ beforeEach(() => {
   jest.mocked(useAuth).mockReturnValue({
     state: { status: "anonymous" },
     signIn: jest.fn(),
+    signUp: jest.fn(),
     signOut,
     retry: jest.fn(),
   });

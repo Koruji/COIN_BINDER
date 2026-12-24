@@ -5,6 +5,10 @@ export function getMe(): Promise<User> {
   return request<User>("GET", "/me");
 }
 
+export function register(credentials: Credentials): Promise<void> {
+  return request<void>("POST", "/register", credentials);
+}
+
 export function login(credentials: Credentials): Promise<User> {
   return request<User>("POST", "/login", credentials);
 }

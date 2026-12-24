@@ -9,14 +9,17 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { useAuth } from "@/contexts/AuthContext";
 import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
 
-export function LoginScreen() {
+type LoginScreenProps = {
+  onSignUp: () => void;
+};
+
+export function LoginScreen({ onSignUp }: LoginScreenProps) {
   const { signIn } = useAuth();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
-  const [signUpAsked, setSignUpAsked] = useState(false);
 
   function changeEmail(value: string) {
     setEmail(value);
@@ -82,11 +85,8 @@ export function LoginScreen() {
       <AuthSwitch
         question="Pas encore de compte ?"
         actionLabel="Créer un compte"
-        onAction={() => setSignUpAsked(true)}
+        onAction={onSignUp}
       />
-      {signUpAsked ? (
-        <Message variant="warning" text="La création de compte n’est pas encore disponible." />
-      ) : null}
     </AuthLayout>
   );
 }

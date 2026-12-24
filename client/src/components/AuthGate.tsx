@@ -1,9 +1,9 @@
 import { StyleSheet, View } from "react-native";
 
 import { AppTabs } from "@/components/AppTabs";
+import { AuthScreens } from "@/components/AuthScreens";
 import { DataUnavailable } from "@/components/DataUnavailable";
 import { LaunchScreen } from "@/components/LaunchScreen";
-import { LoginScreen } from "@/components/LoginScreen";
 import { useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -15,7 +15,7 @@ export function AuthGate() {
     case "loading":
       return <LaunchScreen />;
     case "anonymous":
-      return <LoginScreen />;
+      return <AuthScreens />;
     case "unavailable":
       return (
         <View style={[styles.unavailable, { backgroundColor: colors.background }]}>
