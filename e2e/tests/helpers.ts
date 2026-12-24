@@ -2,6 +2,16 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export const unique = (prefix: string) => `${prefix}${Date.now().toString(36)}`;
 
+export async function signUp(page: Page, email: string, password: string) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await page.getByLabel("Identifiant").fill(email);
+  await page.getByRole("textbox", { name: "Mot de passe", exact: true }).fill(password);
+  await page.getByRole("textbox", { name: "Confirmer le mot de passe" }).fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByRole("button", { name: "Gérer les catégories" })).toBeVisible();
+}
+
 export async function openCategoryManager(page: Page) {
   await page.getByRole("button", { name: "Gérer les catégories" }).click();
 }
