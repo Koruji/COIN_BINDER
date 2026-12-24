@@ -1,3 +1,5 @@
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderValue, Method};
 use axum::{Router, routing::get, routing::post};
 
 mod auth;
@@ -6,7 +8,9 @@ mod db;
 mod error;
 mod json;
 mod models;
+mod password;
 mod routes;
+mod session;
 mod state;
 
 use state::AppState;
@@ -23,6 +27,10 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health_check))
+        .route("/register", post(routes::auth::register))
+        .route("/login", post(routes::auth::login))
+        .route("/logout", post(routes::auth::logout))
+        .route("/me", get(routes::auth::me))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),
@@ -48,11 +56,23 @@ async fn main() {
                 .delete(routes::expense::delete_expense),
         )
         .route("/summary", get(routes::summary::get_summary))
-        .layer(CorsLayer::permissive())
+        .layer(cors(&config.client_origin))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     axum::serve(listener, app).await.unwrap();
+}
+
+fn cors(client_origin: &str) -> CorsLayer {
+    let origin = client_origin
+        .parse::<HeaderValue>()
+        .expect("CLIENT_ORIGIN invalide");
+
+    CorsLayer::new()
+        .allow_origin(origin)
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+        .allow_headers([CONTENT_TYPE])
+        .allow_credentials(true)
 }
 
 async fn health_check() -> &'static str {

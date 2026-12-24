@@ -1,3 +1,5 @@
+use crate::error::AppError;
+use crate::password::hash_password;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use std::str::FromStr;
 
@@ -20,4 +22,22 @@ pub async fn create_pool(database_url: &str) -> Db {
         .expect("Can't run migrations");
 
     pool
+}
+
+pub async fn create_user(pool: &Db, email: &str, password: &str) -> Result<i64, AppError> {
+    let hash = hash_password(password).expect("Can't hash the password");
+
+    sqlx::query_scalar::<_, i64>(
+        "INSERT INTO users (email, password_hash) VALUES (?, ?) RETURNING id",
+    )
+    .bind(email.trim().to_lowercase())
+    .bind(hash)
+    .fetch_one(pool)
+    .await
+    .map_err(|error| match error {
+        sqlx::Error::Database(e) if e.is_unique_violation() => {
+            AppError::Conflict("Un compte existe déjà avec cet identifiant".to_string())
+        }
+        error => AppError::Database(error),
+    })
 }

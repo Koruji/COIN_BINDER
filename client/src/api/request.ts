@@ -4,6 +4,12 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 export const REQUEST_TIMEOUT = 10000;
 
+let onUnauthorized: (() => void) | undefined;
+
+export function setUnauthorizedHandler(handler: (() => void) | undefined) {
+  onUnauthorized = handler;
+}
+
 export async function request<T>(
   method: Method,
   path: string,
@@ -22,6 +28,7 @@ export async function request<T>(
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
+      credentials: "include",
       headers: hasBody ? { "Content-Type": "application/json" } : undefined,
       body: hasBody ? JSON.stringify(body) : undefined,
       signal: controller.signal,
@@ -30,16 +37,18 @@ export async function request<T>(
     });
 
     if (!response.ok) {
+      if (response.status === 401) {
+        onUnauthorized?.();
+      }
+
       const error = await response.json().catch(() => null);
       const message = error?.message ?? `${method} ${path} failed`;
       throw new ApiError(response.status, message);
     }
 
-    if (response.status === 204) {
-      return undefined as T;
-    }
+    const text = await response.text();
 
-    return await response.json();
+    return (text ? JSON.parse(text) : undefined) as T;
   } catch (e) {
     throw controller.signal.aborted ? new TimeoutError() : e;
   } finally {
