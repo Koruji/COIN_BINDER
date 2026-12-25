@@ -156,6 +156,7 @@ async fn rejects_an_email_already_used() {
 async fn rejects_an_invalid_email_or_password() {
     let state = state().await;
     let too_long = "a".repeat(129);
+    let long_email = format!("{}@example.com", "a".repeat(250));
 
     for (email, password) in [
         ("", "bob-password"),
@@ -164,6 +165,7 @@ async fn rejects_an_invalid_email_or_password() {
         ("bob@example.com", ""),
         ("bob@example.com", "too-short"),
         ("bob@example.com", &too_long),
+        (&long_email, "bob-password"),
     ] {
         assert_eq!(sign_up(&state, email, password).await, 400);
     }

@@ -18,6 +18,7 @@ static DUMMY_HASH: LazyLock<String> =
 
 const PASSWORD_MIN_LENGTH: usize = 12;
 const PASSWORD_MAX_LENGTH: usize = 128;
+const EMAIL_MAX_LENGTH: usize = 254;
 
 fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
     let valid_email = matches!(
@@ -29,6 +30,12 @@ fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
         return Err(AppError::Validation(
             "L’identifiant doit être une adresse email".to_string(),
         ));
+    }
+
+    if credentials.email.trim().chars().count() > EMAIL_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "L'identifiant ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères"
+        )));
     }
 
     let length = credentials.password.chars().count();

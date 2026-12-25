@@ -111,6 +111,7 @@ async fn rejects_invalid_expenses_without_creating_them() {
         new_expense(category_id, "Lidl", 100, "2026-1"),
         new_expense(category_id, "Lidl", 100, "2026-10-01"),
         new_expense(category_id + 1, "Lidl", 100, "2026-10"),
+        new_expense(category_id, &"a".repeat(51), 100, "2026-10"),
     ];
 
     for payload in invalid {
@@ -215,4 +216,17 @@ async fn returns_not_found_when_deleting_a_missing_expense() {
     assert!(matches!(twice, Err(AppError::NotFound)));
     assert_eq!(expense_count(&state, category_id).await, 0);
     assert_eq!(category_total(&state, category_id).await, 0);
+}
+
+#[tokio::test]
+async fn keeps_html_and_accents_as_plain_text() {
+    let (state, category_id) = setup().await;
+
+    for label in [r#"<img src=x onerror="alert(1)">"#, &"é".repeat(50)] {
+        let expense = create(&state, new_expense(category_id, label, 100, "2026-10"))
+            .await
+            .unwrap();
+
+        assert_eq!(expense.label, label);
+    }
 }
