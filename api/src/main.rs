@@ -1,9 +1,11 @@
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderValue, Method};
+use axum::middleware::from_fn_with_state;
 use axum::{Router, routing::get, routing::post};
 
 mod auth;
 mod config;
+mod csrf;
 mod db;
 mod error;
 mod json;
@@ -56,6 +58,10 @@ async fn main() {
                 .delete(routes::expense::delete_expense),
         )
         .route("/summary", get(routes::summary::get_summary))
+        .layer(from_fn_with_state(
+            config.client_origin.clone(),
+            csrf::verify_origin,
+        ))
         .layer(cors(&config.client_origin))
         .with_state(app_state);
 
