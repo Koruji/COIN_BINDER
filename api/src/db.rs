@@ -1,18 +1,11 @@
 use crate::error::AppError;
 use crate::password::hash_password;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
-use std::str::FromStr;
+use sqlx::PgPool;
 
-// Seul endroit (avec Cargo.toml) à changer pour passer sur un autre SGBD.
-pub type Db = SqlitePool;
+pub type Db = PgPool;
 
 pub async fn create_pool(database_url: &str) -> Db {
-    let options = SqliteConnectOptions::from_str(database_url)
-        .expect("DATABASE_URL invalide")
-        .create_if_missing(true)
-        .foreign_keys(true);
-
-    let pool = Db::connect_with(options)
+    let pool = Db::connect(database_url)
         .await
         .expect("Can't connect to the database");
 

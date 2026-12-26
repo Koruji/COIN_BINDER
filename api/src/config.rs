@@ -8,8 +8,9 @@ pub struct Config {
 impl Config {
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
-        let database_url =
-            env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://coin_binder.db".to_string());
+        let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| {
+            "postgres://coin_binder:coin_binder@localhost:5432/coin_binder".to_string()
+        });
         let client_origin =
             env::var("CLIENT_ORIGIN").unwrap_or_else(|_| "http://localhost:8081".to_string());
 
