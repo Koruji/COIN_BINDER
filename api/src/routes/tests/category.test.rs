@@ -1,13 +1,13 @@
 use super::*;
 use crate::auth::MOCK_USER_ID;
-use crate::db::create_pool;
+use crate::db::{Db, create_mock_user};
 use crate::models::expense::NewExpenseForCategory;
 use crate::routes::expense::create_category_expense;
 
-async fn state() -> AppState {
-    AppState {
-        pool: create_pool("sqlite::memory:").await,
-    }
+async fn state(pool: Db) -> AppState {
+    create_mock_user(&pool).await;
+
+    AppState { pool }
 }
 
 fn user() -> AuthUser {
@@ -86,18 +86,18 @@ async fn expense_count(state: &AppState) -> i64 {
         .unwrap()
 }
 
-#[tokio::test]
-async fn creates_a_trimmed_category_and_lists_it() {
-    let state = state().await;
+#[sqlx::test]
+async fn creates_a_trimmed_category_and_lists_it(pool: Db) {
+    let state = state(pool).await;
 
     create(&state, "  Courses ").await.unwrap();
 
     assert_eq!(labels(&state).await, vec!["Courses"]);
 }
 
-#[tokio::test]
-async fn rejects_a_blank_or_too_long_label() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_blank_or_too_long_label(pool: Db) {
+    let state = state(pool).await;
 
     for label in ["", "   ", &"a".repeat(31)] {
         let result = create(&state, label).await;
@@ -107,16 +107,16 @@ async fn rejects_a_blank_or_too_long_label() {
     assert!(labels(&state).await.is_empty());
 }
 
-#[tokio::test]
-async fn accepts_a_label_of_thirty_accented_characters() {
-    let state = state().await;
+#[sqlx::test]
+async fn accepts_a_label_of_thirty_accented_characters(pool: Db) {
+    let state = state(pool).await;
 
     assert!(create(&state, &"é".repeat(30)).await.is_ok());
 }
 
-#[tokio::test]
-async fn rejects_a_duplicate_label_ignoring_case_and_spaces() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_duplicate_label_ignoring_case_and_spaces(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Épargne").await.unwrap();
 
     let result = create(&state, "  épargne ").await;
@@ -125,9 +125,9 @@ async fn rejects_a_duplicate_label_ignoring_case_and_spaces() {
     assert_eq!(labels(&state).await, vec!["Épargne"]);
 }
 
-#[tokio::test]
-async fn applies_the_label_rules_when_renaming() {
-    let state = state().await;
+#[sqlx::test]
+async fn applies_the_label_rules_when_renaming(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Courses").await.unwrap();
     let other = create(&state, "Loisirs").await.unwrap();
 
@@ -140,9 +140,9 @@ async fn applies_the_label_rules_when_renaming() {
     assert_eq!(same.label, "LOISIRS");
 }
 
-#[tokio::test]
-async fn keeps_the_original_label_when_renaming_fails() {
-    let state = state().await;
+#[sqlx::test]
+async fn keeps_the_original_label_when_renaming_fails(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Courses").await.unwrap();
     let other = create(&state, "Loisirs").await.unwrap();
 
@@ -154,9 +154,9 @@ async fn keeps_the_original_label_when_renaming_fails() {
     assert_eq!(labels(&state).await, vec!["Courses", "Loisirs"]);
 }
 
-#[tokio::test]
-async fn keeps_the_expenses_unchanged_when_renaming() {
-    let state = state().await;
+#[sqlx::test]
+async fn keeps_the_expenses_unchanged_when_renaming(pool: Db) {
+    let state = state(pool).await;
     let food = create(&state, "Courses").await.unwrap();
     spend(&state, food.id, 300, "2026-11").await;
     spend(&state, food.id, 200, "2026-11").await;
@@ -171,9 +171,9 @@ async fn keeps_the_expenses_unchanged_when_renaming() {
     assert_eq!(categories[0].amount, 500);
 }
 
-#[tokio::test]
-async fn computes_amounts_and_ratios_for_the_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn computes_amounts_and_ratios_for_the_month(pool: Db) {
+    let state = state(pool).await;
     let mandatory = create(&state, "Obligatoire").await.unwrap();
     let food = create(&state, "Courses").await.unwrap();
     let hobbies = create(&state, "Loisirs").await.unwrap();
@@ -194,9 +194,9 @@ async fn computes_amounts_and_ratios_for_the_month() {
     assert_eq!(result, vec![(500, 0.0), (300, 0.75), (100, 0.25), (0, 0.0)]);
 }
 
-#[tokio::test]
-async fn returns_zero_ratios_when_the_month_has_no_expenses() {
-    let state = state().await;
+#[sqlx::test]
+async fn returns_zero_ratios_when_the_month_has_no_expenses(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Obligatoire").await.unwrap();
     let food = create(&state, "Courses").await.unwrap();
 
@@ -212,9 +212,9 @@ async fn returns_zero_ratios_when_the_month_has_no_expenses() {
     assert_eq!(result, vec![(0, 0.0), (0, 0.0)]);
 }
 
-#[tokio::test]
-async fn lists_a_one_month_category_only_on_its_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn lists_a_one_month_category_only_on_its_month(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
     let before = list(&state, "2026-11").await.unwrap();
@@ -226,9 +226,9 @@ async fn lists_a_one_month_category_only_on_its_month() {
     assert!(after.is_empty());
 }
 
-#[tokio::test]
-async fn lists_a_recurring_category_on_every_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn lists_a_recurring_category_on_every_month(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Courses").await.unwrap();
 
     for month in ["2026-11", "2026-12", "2027-01"] {
@@ -236,9 +236,9 @@ async fn lists_a_recurring_category_on_every_month() {
     }
 }
 
-#[tokio::test]
-async fn computes_ratios_with_the_one_month_categories_of_the_month_only() {
-    let state = state().await;
+#[sqlx::test]
+async fn computes_ratios_with_the_one_month_categories_of_the_month_only(pool: Db) {
+    let state = state(pool).await;
     let food = create(&state, "Courses").await.unwrap();
     let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
@@ -266,9 +266,9 @@ async fn computes_ratios_with_the_one_month_categories_of_the_month_only() {
     assert_eq!(january, vec![("Courses".to_string(), 1.0)]);
 }
 
-#[tokio::test]
-async fn keeps_the_month_of_a_one_month_category() {
-    let state = state().await;
+#[sqlx::test]
+async fn keeps_the_month_of_a_one_month_category(pool: Db) {
+    let state = state(pool).await;
 
     let one_month = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
     let recurring = create(&state, "Courses").await.unwrap();
@@ -277,18 +277,18 @@ async fn keeps_the_month_of_a_one_month_category() {
     assert_eq!(recurring.month, None);
 }
 
-#[tokio::test]
-async fn rejects_an_invalid_month_on_creation() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_an_invalid_month_on_creation(pool: Db) {
+    let state = state(pool).await;
 
     let result = create_in(&state, "Cadeaux", Some("2026-13")).await;
 
     assert!(matches!(result, Err(AppError::Validation(_))));
 }
 
-#[tokio::test]
-async fn accepts_the_same_label_on_one_month_categories_of_different_months() {
-    let state = state().await;
+#[sqlx::test]
+async fn accepts_the_same_label_on_one_month_categories_of_different_months(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
     let result = create_in(&state, "cadeaux", Some("2027-03")).await;
@@ -296,9 +296,9 @@ async fn accepts_the_same_label_on_one_month_categories_of_different_months() {
     assert!(result.is_ok());
 }
 
-#[tokio::test]
-async fn rejects_the_same_label_on_one_month_categories_of_the_same_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_the_same_label_on_one_month_categories_of_the_same_month(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
     let result = create_in(&state, "Cadeaux", Some("2026-12")).await;
@@ -306,9 +306,9 @@ async fn rejects_the_same_label_on_one_month_categories_of_the_same_month() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn rejects_a_one_month_category_named_like_a_recurring_one() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_one_month_category_named_like_a_recurring_one(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Courses").await.unwrap();
 
     let result = create_in(&state, "Courses", Some("2026-12")).await;
@@ -316,9 +316,9 @@ async fn rejects_a_one_month_category_named_like_a_recurring_one() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn rejects_a_recurring_category_named_like_a_one_month_one() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_recurring_category_named_like_a_one_month_one(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
     let result = create(&state, "Cadeaux").await;
@@ -326,9 +326,9 @@ async fn rejects_a_recurring_category_named_like_a_one_month_one() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn keeps_the_month_when_renaming_a_one_month_category() {
-    let state = state().await;
+#[sqlx::test]
+async fn keeps_the_month_when_renaming_a_one_month_category(pool: Db) {
+    let state = state(pool).await;
     let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
     let renamed = rename(&state, gifts.id, "Fêtes").await.unwrap();
@@ -337,9 +337,9 @@ async fn keeps_the_month_when_renaming_a_one_month_category() {
     assert_eq!(renamed.month.as_deref(), Some("2026-12"));
 }
 
-#[tokio::test]
-async fn accepts_renaming_a_one_month_category_like_one_of_another_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn accepts_renaming_a_one_month_category_like_one_of_another_month(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
     let party = create_in(&state, "Fêtes", Some("2027-03")).await.unwrap();
 
@@ -348,9 +348,9 @@ async fn accepts_renaming_a_one_month_category_like_one_of_another_month() {
     assert!(result.is_ok());
 }
 
-#[tokio::test]
-async fn rejects_renaming_a_one_month_category_like_one_of_the_same_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_renaming_a_one_month_category_like_one_of_the_same_month(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
     let party = create_in(&state, "Fêtes", Some("2026-12")).await.unwrap();
 
@@ -359,9 +359,9 @@ async fn rejects_renaming_a_one_month_category_like_one_of_the_same_month() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn rejects_renaming_a_one_month_category_like_a_recurring_one() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_renaming_a_one_month_category_like_a_recurring_one(pool: Db) {
+    let state = state(pool).await;
     create(&state, "Courses").await.unwrap();
     let gifts = create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
 
@@ -370,9 +370,9 @@ async fn rejects_renaming_a_one_month_category_like_a_recurring_one() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn rejects_renaming_a_recurring_category_like_a_one_month_one() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_renaming_a_recurring_category_like_a_one_month_one(pool: Db) {
+    let state = state(pool).await;
     create_in(&state, "Cadeaux", Some("2026-12")).await.unwrap();
     let food = create(&state, "Courses").await.unwrap();
 
@@ -381,18 +381,18 @@ async fn rejects_renaming_a_recurring_category_like_a_one_month_one() {
     assert!(matches!(result, Err(AppError::Conflict(_))));
 }
 
-#[tokio::test]
-async fn returns_not_found_when_renaming_a_missing_category() {
-    let state = state().await;
+#[sqlx::test]
+async fn returns_not_found_when_renaming_a_missing_category(pool: Db) {
+    let state = state(pool).await;
 
     let result = rename(&state, 9999, "Cadeaux").await;
 
     assert!(matches!(result, Err(AppError::NotFound)));
 }
 
-#[tokio::test]
-async fn rejects_a_missing_or_invalid_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_missing_or_invalid_month(pool: Db) {
+    let state = state(pool).await;
 
     for month in [None, Some("2026-13".to_string())] {
         let query = Query(MonthQuery { month });
@@ -401,9 +401,9 @@ async fn rejects_a_missing_or_invalid_month() {
     }
 }
 
-#[tokio::test]
-async fn deletes_a_category_and_keeps_the_others() {
-    let state = state().await;
+#[sqlx::test]
+async fn deletes_a_category_and_keeps_the_others(pool: Db) {
+    let state = state(pool).await;
     let removed = create(&state, "Courses").await.unwrap();
     create(&state, "Loisirs").await.unwrap();
 
@@ -413,9 +413,9 @@ async fn deletes_a_category_and_keeps_the_others() {
     assert_eq!(labels(&state).await, vec!["Loisirs"]);
 }
 
-#[tokio::test]
-async fn deletes_the_expenses_of_the_removed_category_only() {
-    let state = state().await;
+#[sqlx::test]
+async fn deletes_the_expenses_of_the_removed_category_only(pool: Db) {
+    let state = state(pool).await;
     let removed = create(&state, "Courses").await.unwrap();
     let kept = create(&state, "Loisirs").await.unwrap();
     spend(&state, removed.id, 100, "2026-11").await;
@@ -430,9 +430,9 @@ async fn deletes_the_expenses_of_the_removed_category_only() {
     assert_eq!(remaining[0].amount, 300);
 }
 
-#[tokio::test]
-async fn returns_not_found_when_deleting_a_missing_category() {
-    let state = state().await;
+#[sqlx::test]
+async fn returns_not_found_when_deleting_a_missing_category(pool: Db) {
+    let state = state(pool).await;
     let category = create(&state, "Courses").await.unwrap();
 
     let unknown = remove(&state, category.id + 1).await;

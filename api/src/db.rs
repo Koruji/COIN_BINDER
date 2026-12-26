@@ -34,3 +34,13 @@ pub async fn create_user(pool: &Db, email: &str, password: &str) -> Result<i64, 
         error => AppError::Database(error),
     })
 }
+
+#[cfg(test)]
+pub async fn create_mock_user(pool: &Db) {
+    sqlx::query(
+        "INSERT INTO users (email, password_hash) VALUES ('mock@coinbinder.local', 'mock')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}

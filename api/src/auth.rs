@@ -5,7 +5,6 @@ use crate::state::AppState;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 
-/// Utilisateur créé par migrations/0002_mock_user.sql, utilisé par les tests.
 #[cfg(test)]
 pub const MOCK_USER_ID: i64 = 1;
 
@@ -40,16 +39,16 @@ impl FromRequestParts<AppState> for AuthUser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::create_pool;
+    use crate::db::{Db, create_mock_user};
     use axum::http::Request;
     use axum::http::header::COOKIE;
 
-    async fn state_with_session(token: &str, expires_in: &str) -> AppState {
-        let pool = create_pool("sqlite::memory:").await;
+    async fn state_with_session(pool: Db, token: &str, expires_in: i64) -> AppState {
+        create_mock_user(&pool).await;
 
         sqlx::query(
             "INSERT INTO session (token_hash, user_id, expires_at)
-                VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?))",
+                VALUES ($1, $2, now() + $3 * INTERVAL '1 second')",
         )
         .bind(session::hash_token(token))
         .bind(MOCK_USER_ID)
@@ -73,18 +72,18 @@ mod tests {
             .map(|user| user.user_id)
     }
 
-    #[tokio::test]
-    async fn accepts_a_valid_session_among_other_cookies() {
-        let state = state_with_session("abc", "+1 day").await;
+    #[sqlx::test]
+    async fn accepts_a_valid_session_among_other_cookies(pool: Db) {
+        let state = state_with_session(pool, "abc", 86400).await;
 
         let user_id = authenticate(&state, Some("theme=dark; session=abc")).await;
 
         assert_eq!(user_id.unwrap(), MOCK_USER_ID);
     }
 
-    #[tokio::test]
-    async fn rejects_a_missing_or_unknown_session() {
-        let state = state_with_session("abc", "+1 day").await;
+    #[sqlx::test]
+    async fn rejects_a_missing_or_unknown_session(pool: Db) {
+        let state = state_with_session(pool, "abc", 86400).await;
 
         for cookie in [None, Some("theme=dark"), Some("session=wrong")] {
             let result = authenticate(&state, cookie).await;
@@ -93,9 +92,9 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn rejects_an_expired_session() {
-        let state = state_with_session("abc", "-1 second").await;
+    #[sqlx::test]
+    async fn rejects_an_expired_session(pool: Db) {
+        let state = state_with_session(pool, "abc", -1).await;
 
         let result = authenticate(&state, Some("session=abc")).await;
 
@@ -112,9 +111,9 @@ mod tests {
         AuthUser::from_request_parts(&mut parts, state).await
     }
 
-    #[tokio::test]
-    async fn accepts_a_write_with_the_token_of_the_session() {
-        let state = state_with_session("abc", "+1 day").await;
+    #[sqlx::test]
+    async fn accepts_a_write_with_the_token_of_the_session(pool: Db) {
+        let state = state_with_session(pool, "abc", 86400).await;
 
         assert!(
             write(&state, Some(&session::csrf_token("abc")))
@@ -123,9 +122,9 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn rejects_a_write_with_a_missing_or_wrong_token() {
-        let state = state_with_session("abc", "+1 day").await;
+    #[sqlx::test]
+    async fn rejects_a_write_with_a_missing_or_wrong_token(pool: Db) {
+        let state = state_with_session(pool, "abc", 86400).await;
         let other_session = session::csrf_token("other");
 
         for csrf_token in [None, Some(""), Some("abc"), Some(other_session.as_str())] {

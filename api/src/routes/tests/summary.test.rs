@@ -1,6 +1,6 @@
 use super::*;
 use crate::auth::MOCK_USER_ID;
-use crate::db::create_pool;
+use crate::db::{Db, create_mock_user};
 use crate::json::AppJson;
 use crate::models::category::NewCategory;
 use crate::models::expense::NewExpenseForCategory;
@@ -14,10 +14,10 @@ fn user() -> AuthUser {
     }
 }
 
-async fn state() -> AppState {
-    AppState {
-        pool: create_pool("sqlite::memory:").await,
-    }
+async fn state(pool: Db) -> AppState {
+    create_mock_user(&pool).await;
+
+    AppState { pool }
 }
 
 async fn spend(state: &AppState, label: &str, amount: i64) {
@@ -50,9 +50,9 @@ async fn totals(state: &AppState, month: &str) -> Result<(i64, i64), AppError> {
         .map(|Json(summary)| (summary.expenses, summary.categories_expenses))
 }
 
-#[tokio::test]
-async fn sums_the_month_with_and_without_mandatory_expenses() {
-    let state = state().await;
+#[sqlx::test]
+async fn sums_the_month_with_and_without_mandatory_expenses(pool: Db) {
+    let state = state(pool).await;
     spend(&state, "Obligatoire", 500).await;
     spend(&state, "Courses", 300).await;
 
@@ -60,9 +60,9 @@ async fn sums_the_month_with_and_without_mandatory_expenses() {
     assert_eq!(totals(&state, "2026-10").await.unwrap(), (0, 0));
 }
 
-#[tokio::test]
-async fn rejects_an_invalid_month() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_an_invalid_month(pool: Db) {
+    let state = state(pool).await;
 
     let result = totals(&state, "2026-00").await;
 
