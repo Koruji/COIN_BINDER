@@ -6,6 +6,7 @@ on:
       - "api/**"
       - "client/**"
       - "e2e/**"
+      - "docker-compose.yml"
       - ".github/workflows/ci-e2e.yml"
   push:
     branches: [main, develop]
