@@ -9,8 +9,9 @@ import {
 } from "@expo-google-fonts/space-grotesk";
 import { useFonts } from "expo-font";
 
-import { AppTabs } from "@/components/AppTabs";
+import { AuthGate } from "@/components/AuthGate";
 import { LaunchScreen } from "@/components/LaunchScreen";
+import { AuthProvider } from "@/contexts/AuthContext";
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -25,5 +26,9 @@ export default function RootLayout() {
     return <LaunchScreen />;
   }
 
-  return <AppTabs hasHousehold={false} />;
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
+  );
 }

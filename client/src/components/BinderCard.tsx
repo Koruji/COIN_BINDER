@@ -7,6 +7,7 @@ import { scaled, useScale } from "@/hooks/useScale";
 type BinderCardProps = {
   title: string;
   color?: string;
+  header?: ReactNode;
   children?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
@@ -30,6 +31,10 @@ function createStyles(scale: number, color: string, colors: Palette) {
       backgroundColor: color,
       borderTopLeftRadius: s(radii.large),
       borderTopRightRadius: s(radii.large),
+    },
+    headerTab: {
+      height: s(38),
+      alignItems: "center",
     },
     tabLabel: {
       color: colors.onColor,
@@ -70,6 +75,7 @@ function createStyles(scale: number, color: string, colors: Palette) {
 export function BinderCard({
   title,
   color,
+  header,
   children,
   actionLabel,
   onAction,
@@ -85,8 +91,8 @@ export function BinderCard({
 
   return (
     <View style={[styles.wrapper, style]}>
-      <View style={styles.tab}>
-        <Text style={styles.tabLabel}>{title}</Text>
+      <View style={[styles.tab, header ? styles.headerTab : null]}>
+        {header ?? <Text style={styles.tabLabel}>{title}</Text>}
       </View>
       <View style={styles.card}>
         <View style={styles.joint} />

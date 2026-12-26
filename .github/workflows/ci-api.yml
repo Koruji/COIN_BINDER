@@ -10,6 +10,21 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: coin_binder
+          POSTGRES_PASSWORD: coin_binder
+          POSTGRES_DB: coin_binder
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U coin_binder"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://coin_binder:coin_binder@localhost:5432/coin_binder
     defaults:
       run:
         working-directory: api

@@ -2,7 +2,10 @@
   "name": "coin-binder-e2e",
   "private": true,
   "scripts": {
+    "client": "cd ../client && npx expo export --platform web --output-dir dist/e2e --clear && docker compose up --force-recreate web-e2e",
+    "pretest": "docker compose rm -sf web-e2e",
     "test": "playwright test",
+    "pretest:ui": "npm run pretest",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report"
   },

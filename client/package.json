@@ -1,6 +1,6 @@
 {
   "name": "client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
@@ -79,6 +79,14 @@
         "lines": 80
       }
     }
+  },
+  "overrides": {
+    "glob@^10.0.0": "^14.0.6",
+    "glob@^13.0.0": "^14.0.6",
+    "minimatch@^9.0.0": "^11.0.8",
+    "minimatch@^10.0.0": "^11.0.8",
+    "test-exclude@^6.0.0": "^7.0.2",
+    "zod@^3.25.0": "^4.6.6"
   },
   "private": true
 }

@@ -6,6 +6,8 @@ export const icons = {
   alert: require("bootstrap-icons/icons/exclamation-square-fill.svg"),
   confirm: require("bootstrap-icons/icons/check-lg.svg"),
   close: require("bootstrap-icons/icons/x-lg.svg"),
+  eye: require("bootstrap-icons/icons/eye.svg"),
+  eyeClosed: require("bootstrap-icons/icons/eye-slash.svg"),
 };
 
 export const navIcons = {
