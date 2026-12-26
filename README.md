@@ -17,7 +17,7 @@ Le reste de la documentation (détail des fonctionnalités) est dans le [Wiki](h
 | Partie | Technologies |
 |---|---|
 | [`client/`](client) | Expo, React Native, expo-router, TypeScript, Jest |
-| [`api/`](api) | Rust, axum, sqlx, SQLite |
+| [`api/`](api) | Rust, axum, sqlx, PostgreSQL |
 | [`openapi.yaml`](openapi.yaml) | Contrat d'API partagé entre le client et l'API |
 | [`shared/`](shared) | Ressources communes (logos, pièce de chargement) |
 
@@ -31,29 +31,36 @@ Le reste de la documentation (détail des fonctionnalités) est dans le [Wiki](h
 ├── client/         Application Expo / React Native
 ├── shared/         Logos et pièce de chargement
 ├── openapi.yaml    Contrat d'API
-└── docker-compose.yml   API, build web (Caddy), e2e et Swagger UI
+└── docker-compose.yml   PostgreSQL, API, build web (Caddy), e2e et Swagger UI
 ```
 
 ## Lancer le projet
 
 ### API
 
-Prérequis : [Rust](https://rustup.rs).
+Prérequis : [Docker](https://www.docker.com).
 
 ```bash
+docker compose up api
+```
+
+PostgreSQL démarre avec l'API, qui écoute sur `http://localhost:3000`. Le schéma est créé automatiquement au premier démarrage.
+
+Avec [Rust](https://rustup.rs) installé, l'API peut aussi tourner hors de Docker :
+
+```bash
+docker compose up -d --wait db
 cd api
 cargo run
 ```
 
-L'API écoute sur `http://localhost:3000`. La base SQLite et ses migrations sont créées automatiquement au premier démarrage.
+Le schéma, les migrations et les commandes utiles sont dans le Wiki : [Base de données](https://github.com/Koruji/COIN_BINDER/wiki/Base-de-données).
 
-Sans Rust installé en local, ou si la compilation est bloquée, l'API peut tourner dans Docker (`docker compose up api`, même port).
-
-Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api/.env.example)) :
+Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api/.env.example)). Dans Docker, `DATABASE_URL` est fixée par `docker-compose.yml` :
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `DATABASE_URL` | `sqlite://coin_binder.db` | Base de données |
+| `DATABASE_URL` | `postgres://coin_binder:coin_binder@localhost:5432/coin_binder` | Base de données |
 | `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée (CORS et écritures), sans `/` final |
 
 ### Client
@@ -146,7 +153,7 @@ Les erreurs ont toutes la forme `{ "message": "..." }`. Le détail complet est d
 ## Tests
 
 ```bash
-# API
+# API (demande PostgreSQL : docker compose up -d --wait db)
 cd api
 cargo fmt --check
 cargo clippy -- -D warnings
@@ -165,7 +172,9 @@ npx playwright install chromium
 npm test              # construit le client web, puis lance l'API et Caddy
 ```
 
-En local, les e2e utilisent le service Docker `api-e2e` (port 3100, base `api/e2e.db`), séparé de la base de développement. Ils tournent sur le build web servi par Caddy, CSP active, ce qui demande Docker. Détails dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Tests-e2e).
+En local, les e2e utilisent le service Docker `api-e2e` (port 3100) et sa propre base, `db-e2e`, séparée de la base de développement. Ils tournent sur le build web servi par Caddy, CSP active, ce qui demande Docker. Détails dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Tests-e2e).
+
+Sans Rust en local, les tests de l'API se lancent avec `docker compose run --rm api cargo test`.
 
 La CI ([`.github/workflows`](.github/workflows)) exécute ces vérifications sur chaque pull request.
 
