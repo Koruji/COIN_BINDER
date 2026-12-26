@@ -1,5 +1,5 @@
 use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderValue, Method};
+use axum::http::{HeaderName, HeaderValue, Method};
 use axum::middleware::from_fn_with_state;
 use axum::{Router, routing::get, routing::post};
 
@@ -77,7 +77,7 @@ fn cors(client_origin: &str) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(origin)
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
-        .allow_headers([CONTENT_TYPE])
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static(csrf::HEADER_NAME)])
         .allow_credentials(true)
 }
 

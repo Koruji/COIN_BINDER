@@ -1,9 +1,12 @@
 use crate::error::AppError;
+use crate::session;
 use axum::extract::{Request, State};
 use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::Response;
+
+pub const HEADER_NAME: &str = "x-csrf-token";
 
 fn check_origin(method: &Method, headers: &HeaderMap, client_origin: &str) -> Result<(), AppError> {
     if method.is_safe() {
@@ -24,6 +27,21 @@ pub async fn verify_origin(
     check_origin(request.method(), request.headers(), &client_origin)?;
 
     Ok(next.run(request).await)
+}
+
+pub fn check_token(
+    method: &Method,
+    headers: &HeaderMap,
+    session_token: &str,
+) -> Result<(), AppError> {
+    if method.is_safe() {
+        return Ok(());
+    }
+
+    match headers.get(HEADER_NAME) {
+        Some(token) if token.as_bytes() == session::csrf_token(session_token).as_bytes() => Ok(()),
+        _ => Err(AppError::Forbidden),
+    }
 }
 
 #[cfg(test)]

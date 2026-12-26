@@ -2,7 +2,7 @@ use crate::auth::AuthUser;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::user::{Credentials, User};
+use crate::models::user::{Credentials, SessionUser, User};
 use crate::password::{hash_password, verify_password};
 use crate::session;
 use crate::state::AppState;
@@ -101,20 +101,29 @@ pub async fn login(
 
     Ok((
         AppendHeaders([(SET_COOKIE, session::cookie(&token))]),
-        Json(user),
+        Json(SessionUser {
+            user,
+            csrf_token: session::csrf_token(&token),
+        }),
     ))
 }
 
 pub async fn me(
     State(state): State<AppState>,
     auth_user: AuthUser,
-) -> Result<Json<User>, AppError> {
+    headers: HeaderMap,
+) -> Result<Json<SessionUser>, AppError> {
+    let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
+
     let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = ?")
         .bind(auth_user.user_id)
         .fetch_one(&state.pool)
         .await?;
 
-    Ok(Json(user))
+    Ok(Json(SessionUser {
+        user,
+        csrf_token: session::csrf_token(token),
+    }))
 }
 
 pub async fn logout(
