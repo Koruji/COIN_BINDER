@@ -7,6 +7,8 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
+const LABEL_MAX_LENGTH: usize = 50;
+
 // ---------------- VALIDATIONS ---------------- //
 fn validate_label(label: &str) -> Result<String, AppError> {
     let label = label.trim();
@@ -15,6 +17,12 @@ fn validate_label(label: &str) -> Result<String, AppError> {
         return Err(AppError::Validation(
             "Le libellé est obligatoire".to_string(),
         ));
+    }
+
+    if label.chars().count() > LABEL_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "Le libellé ne doit pas dépasser {LABEL_MAX_LENGTH} caractères"
+        )));
     }
 
     Ok(label.to_string())

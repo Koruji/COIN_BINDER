@@ -5,9 +5,14 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 export const REQUEST_TIMEOUT = 10000;
 
 let onUnauthorized: (() => void) | undefined;
+let csrfToken: string | undefined;
 
 export function setUnauthorizedHandler(handler: (() => void) | undefined) {
   onUnauthorized = handler;
+}
+
+export function setCsrfToken(token: string | undefined) {
+  csrfToken = token;
 }
 
 export async function request<T>(
@@ -22,6 +27,16 @@ export async function request<T>(
   }
 
   const hasBody = body !== undefined;
+  const headers: Record<string, string> = {};
+
+  if (hasBody) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (csrfToken && method !== "GET") {
+    headers["X-CSRF-Token"] = csrfToken;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
@@ -29,7 +44,7 @@ export async function request<T>(
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       credentials: "include",
-      headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+      headers,
       body: hasBody ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => {

@@ -24,6 +24,9 @@ pub enum AppError {
 
     #[error("Identifiant ou mot de passe incorrect")]
     InvalidCredentials,
+
+    #[error("requête refusée")]
+    Forbidden,
 }
 
 impl From<JsonRejection> for AppError {
@@ -52,6 +55,7 @@ impl IntoResponse for AppError {
             AppError::Conflict(_) => StatusCode::CONFLICT,
             AppError::Validation(_) => StatusCode::BAD_REQUEST,
             AppError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::Forbidden => StatusCode::FORBIDDEN,
         };
 
         if let AppError::Database(e) = &self {

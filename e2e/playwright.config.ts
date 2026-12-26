@@ -1,7 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_URL, CI } from "./env";
 
-const CI = Boolean(process.env.CI);
-const apiPort = CI ? 3000 : 3100;
 const clientPort = 8082;
 const sessionFile = "test-results/session.json";
 
@@ -36,7 +35,7 @@ export default defineConfig({
     {
       command: CI ? "cargo run" : "docker compose up api-e2e",
       cwd: CI ? "../api" : "..",
-      url: `http://localhost:${apiPort}/health`,
+      url: `${API_URL}/health`,
       reuseExistingServer: !CI,
       timeout: 300_000,
       env: { DATABASE_URL: "sqlite://e2e.db", CLIENT_ORIGIN: `http://localhost:${clientPort}` },
@@ -47,7 +46,7 @@ export default defineConfig({
       url: `http://localhost:${clientPort}`,
       reuseExistingServer: !CI,
       timeout: 180_000,
-      env: { EXPO_PUBLIC_API_URL: `http://localhost:${apiPort}`, CI: "1" },
+      env: { EXPO_PUBLIC_API_URL: API_URL, CI: "1" },
     },
   ],
 });

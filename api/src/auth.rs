@@ -1,3 +1,4 @@
+use crate::csrf;
 use crate::error::AppError;
 use crate::session;
 use crate::state::AppState;
@@ -29,6 +30,8 @@ impl FromRequestParts<AppState> for AuthUser {
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::Unauthorized)?;
+
+        csrf::check_token(&parts.method, &parts.headers, token)?;
 
         Ok(AuthUser { user_id })
     }
@@ -97,5 +100,38 @@ mod tests {
         let result = authenticate(&state, Some("session=abc")).await;
 
         assert!(matches!(result, Err(AppError::Unauthorized)));
+    }
+
+    async fn write(state: &AppState, csrf_token: Option<&str>) -> Result<AuthUser, AppError> {
+        let mut request = Request::post("/").header(COOKIE, "session=abc");
+        if let Some(csrf_token) = csrf_token {
+            request = request.header(csrf::HEADER_NAME, csrf_token);
+        }
+        let (mut parts, _) = request.body(()).unwrap().into_parts();
+
+        AuthUser::from_request_parts(&mut parts, state).await
+    }
+
+    #[tokio::test]
+    async fn accepts_a_write_with_the_token_of_the_session() {
+        let state = state_with_session("abc", "+1 day").await;
+
+        assert!(
+            write(&state, Some(&session::csrf_token("abc")))
+                .await
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_a_write_with_a_missing_or_wrong_token() {
+        let state = state_with_session("abc", "+1 day").await;
+        let other_session = session::csrf_token("other");
+
+        for csrf_token in [None, Some(""), Some("abc"), Some(other_session.as_str())] {
+            let result = write(&state, csrf_token).await;
+
+            assert!(matches!(result, Err(AppError::Forbidden)));
+        }
     }
 }

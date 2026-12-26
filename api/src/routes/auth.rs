@@ -2,7 +2,7 @@ use crate::auth::AuthUser;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::user::{Credentials, User};
+use crate::models::user::{Credentials, SessionUser, User};
 use crate::password::{hash_password, verify_password};
 use crate::session;
 use crate::state::AppState;
@@ -18,6 +18,7 @@ static DUMMY_HASH: LazyLock<String> =
 
 const PASSWORD_MIN_LENGTH: usize = 12;
 const PASSWORD_MAX_LENGTH: usize = 128;
+const EMAIL_MAX_LENGTH: usize = 254;
 
 fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
     let valid_email = matches!(
@@ -29,6 +30,12 @@ fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
         return Err(AppError::Validation(
             "L’identifiant doit être une adresse email".to_string(),
         ));
+    }
+
+    if credentials.email.trim().chars().count() > EMAIL_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "L'identifiant ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères"
+        )));
     }
 
     let length = credentials.password.chars().count();
@@ -94,20 +101,29 @@ pub async fn login(
 
     Ok((
         AppendHeaders([(SET_COOKIE, session::cookie(&token))]),
-        Json(user),
+        Json(SessionUser {
+            user,
+            csrf_token: session::csrf_token(&token),
+        }),
     ))
 }
 
 pub async fn me(
     State(state): State<AppState>,
     auth_user: AuthUser,
-) -> Result<Json<User>, AppError> {
+    headers: HeaderMap,
+) -> Result<Json<SessionUser>, AppError> {
+    let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
+
     let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = ?")
         .bind(auth_user.user_id)
         .fetch_one(&state.pool)
         .await?;
 
-    Ok(Json(user))
+    Ok(Json(SessionUser {
+        user,
+        csrf_token: session::csrf_token(token),
+    }))
 }
 
 pub async fn logout(

@@ -90,12 +90,17 @@ async fn returns_the_profile_without_the_password_hash() {
     let headers = logged_in(&state).await;
     let user = authenticate(&state, &headers).await.unwrap();
 
-    let Json(profile) = me(State(state.clone()), user).await.unwrap();
+    let Json(profile) = me(State(state.clone()), user, headers.clone())
+        .await
+        .unwrap();
 
     let profile = serde_json::to_value(profile).unwrap();
     let fields: Vec<&String> = profile.as_object().unwrap().keys().collect();
-    assert_eq!(fields, ["created_at", "email", "id"]);
+    assert_eq!(fields, ["created_at", "csrf_token", "email", "id"]);
     assert_eq!(profile["email"], "john@example.com");
+
+    let token = session::token_from_headers(&headers).unwrap();
+    assert_eq!(profile["csrf_token"], session::csrf_token(token));
 }
 
 #[tokio::test]
@@ -156,6 +161,7 @@ async fn rejects_an_email_already_used() {
 async fn rejects_an_invalid_email_or_password() {
     let state = state().await;
     let too_long = "a".repeat(129);
+    let long_email = format!("{}@example.com", "a".repeat(250));
 
     for (email, password) in [
         ("", "bob-password"),
@@ -164,6 +170,7 @@ async fn rejects_an_invalid_email_or_password() {
         ("bob@example.com", ""),
         ("bob@example.com", "too-short"),
         ("bob@example.com", &too_long),
+        (&long_email, "bob-password"),
     ] {
         assert_eq!(sign_up(&state, email, password).await, 400);
     }

@@ -17,6 +17,10 @@ pub fn hash_token(token: &str) -> String {
     to_hex(&Sha256::digest(token.as_bytes()))
 }
 
+pub fn csrf_token(token: &str) -> String {
+    hash_token(&format!("csrf:{token}"))
+}
+
 pub fn cookie(token: &str) -> String {
     format!(
         "{COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={DURATION_SECONDS}"
