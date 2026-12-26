@@ -15,7 +15,7 @@ pub async fn get_summary(
     validate_month(&month)?;
 
     let expenses = sqlx::query_scalar::<_, i64>(
-        "SELECT COALESCE(SUM(amount), 0) FROM expense WHERE user_id = ? AND month = ?",
+        "SELECT COALESCE(SUM(amount), 0)::BIGINT FROM expense WHERE user_id = $1 AND month = $2",
     )
     .bind(auth_user.user_id)
     .bind(&month)
@@ -23,8 +23,8 @@ pub async fn get_summary(
     .await?;
 
     let categories_expenses = sqlx::query_scalar::<_, i64>(
-        "SELECT COALESCE(SUM(e.amount), 0) FROM expense e JOIN category c ON c.id = e.category_id
-        WHERE e.user_id = ? AND e.month = ? AND lower(trim(c.label)) != 'obligatoire'",
+        "SELECT COALESCE(SUM(e.amount), 0)::BIGINT FROM expense e JOIN category c ON c.id = e.category_id
+            WHERE e.user_id = $1 AND e.month = $2 AND lower(trim(c.label)) != 'obligatoire'",
     )
     .bind(auth_user.user_id)
     .bind(&month)

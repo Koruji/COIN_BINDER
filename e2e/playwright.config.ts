@@ -37,7 +37,10 @@ export default defineConfig({
       url: `${API_URL}/health`,
       reuseExistingServer: !CI,
       timeout: 300_000,
-      env: { DATABASE_URL: "sqlite://e2e.db", CLIENT_ORIGIN: CLIENT_URL },
+      env: {
+        DATABASE_URL: "postgres://coin_binder:coin_binder@localhost:5432/coin_binder_e2e",
+        CLIENT_ORIGIN: CLIENT_URL,
+      },
     },
     {
       command: "npm run client",

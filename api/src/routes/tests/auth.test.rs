@@ -1,11 +1,10 @@
 use super::*;
-use crate::db::create_pool;
+use crate::db::Db;
 use axum::extract::FromRequestParts;
 use axum::http::Request;
 use axum::http::header::COOKIE;
 
-async fn state() -> AppState {
-    let pool = create_pool("sqlite::memory:").await;
+async fn state(pool: Db) -> AppState {
     create_user(&pool, "john@example.com", "im-a-password")
         .await
         .unwrap();
@@ -24,9 +23,9 @@ async fn attempt(state: &AppState, email: &str, password: &str) -> axum::respons
         .into_response()
 }
 
-#[tokio::test]
-async fn sets_a_secure_cookie_and_stores_only_the_token_hash() {
-    let state = state().await;
+#[sqlx::test]
+async fn sets_a_secure_cookie_and_stores_only_the_token_hash(pool: Db) {
+    let state = state(pool).await;
 
     let response = attempt(&state, " John@Example.com ", "im-a-password").await;
 
@@ -36,7 +35,7 @@ async fn sets_a_secure_cookie_and_stores_only_the_token_hash() {
 
     let token = cookie.split(['=', ';']).nth(1).unwrap();
     let (stored, valid) = sqlx::query_as::<_, (String, bool)>(
-        "SELECT token_hash, expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+6 days')
+        "SELECT token_hash, expires_at > now() + INTERVAL '6 days'
                 FROM session",
     )
     .fetch_one(&state.pool)
@@ -47,9 +46,9 @@ async fn sets_a_secure_cookie_and_stores_only_the_token_hash() {
     assert!(valid);
 }
 
-#[tokio::test]
-async fn rejects_a_wrong_email_and_a_wrong_password_the_same_way() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_a_wrong_email_and_a_wrong_password_the_same_way(pool: Db) {
+    let state = state(pool).await;
 
     for (email, password) in [
         ("john@example.com", "wrong"),
@@ -84,9 +83,9 @@ async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthUser,
     AuthUser::from_request_parts(&mut parts, state).await
 }
 
-#[tokio::test]
-async fn returns_the_profile_without_the_password_hash() {
-    let state = state().await;
+#[sqlx::test]
+async fn returns_the_profile_without_the_password_hash(pool: Db) {
+    let state = state(pool).await;
     let headers = logged_in(&state).await;
     let user = authenticate(&state, &headers).await.unwrap();
 
@@ -103,9 +102,9 @@ async fn returns_the_profile_without_the_password_hash() {
     assert_eq!(profile["csrf_token"], session::csrf_token(token));
 }
 
-#[tokio::test]
-async fn logout_deletes_the_session_and_the_cookie() {
-    let state = state().await;
+#[sqlx::test]
+async fn logout_deletes_the_session_and_the_cookie(pool: Db) {
+    let state = state(pool).await;
     let headers = logged_in(&state).await;
     let user = authenticate(&state, &headers).await.unwrap();
 
@@ -134,9 +133,9 @@ async fn sign_up(state: &AppState, email: &str, password: &str) -> StatusCode {
         .status()
 }
 
-#[tokio::test]
-async fn registers_an_account_that_can_log_in() {
-    let state = state().await;
+#[sqlx::test]
+async fn registers_an_account_that_can_log_in(pool: Db) {
+    let state = state(pool).await;
 
     assert_eq!(
         sign_up(&state, " Bob@Example.com ", "bob-password").await,
@@ -147,9 +146,9 @@ async fn registers_an_account_that_can_log_in() {
     assert_eq!(response.status(), 200);
 }
 
-#[tokio::test]
-async fn rejects_an_email_already_used() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_an_email_already_used(pool: Db) {
+    let state = state(pool).await;
 
     assert_eq!(
         sign_up(&state, "JOHN@example.com", "other-password").await,
@@ -157,9 +156,9 @@ async fn rejects_an_email_already_used() {
     );
 }
 
-#[tokio::test]
-async fn rejects_an_invalid_email_or_password() {
-    let state = state().await;
+#[sqlx::test]
+async fn rejects_an_invalid_email_or_password(pool: Db) {
+    let state = state(pool).await;
     let too_long = "a".repeat(129);
     let long_email = format!("{}@example.com", "a".repeat(250));
 
