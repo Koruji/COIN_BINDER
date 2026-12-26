@@ -21,7 +21,7 @@ pub async fn create_user(pool: &Db, email: &str, password: &str) -> Result<i64, 
     let hash = hash_password(password).expect("Can't hash the password");
 
     sqlx::query_scalar::<_, i64>(
-        "INSERT INTO users (email, password_hash) VALUES (?, ?) RETURNING id",
+        "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id",
     )
     .bind(email.trim().to_lowercase())
     .bind(hash)

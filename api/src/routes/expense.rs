@@ -63,19 +63,20 @@ pub async fn list_category_expense(
     auth_user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Expense>>, AppError> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = ? AND user_id = ?")
+    sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = $1 AND user_id = $2")
         .bind(category_id)
         .bind(auth_user.user_id)
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let expenses =
-        sqlx::query_as::<_, Expense>("SELECT * FROM expense WHERE category_id = ? AND user_id = ?")
-            .bind(category_id)
-            .bind(auth_user.user_id)
-            .fetch_all(&state.pool)
-            .await?;
+    let expenses = sqlx::query_as::<_, Expense>(
+        "SELECT * FROM expense WHERE category_id = $1 AND user_id = $2 ORDER BY id",
+    )
+    .bind(category_id)
+    .bind(auth_user.user_id)
+    .fetch_all(&state.pool)
+    .await?;
 
     Ok(Json(expenses))
 }
@@ -86,7 +87,7 @@ pub async fn get_expense_by_id(
     State(state): State<AppState>,
 ) -> Result<Json<Expense>, AppError> {
     let expense =
-        sqlx::query_as::<_, Expense>("SELECT * FROM expense WHERE id = ? AND user_id = ?")
+        sqlx::query_as::<_, Expense>("SELECT * FROM expense WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(auth_user.user_id)
             .fetch_optional(&state.pool)
@@ -105,7 +106,7 @@ pub async fn create_category_expense(
     validate_amount(payload.amount)?;
     validate_month(&payload.month)?;
 
-    sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = ? AND user_id = ?")
+    sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = $1 AND user_id = $2")
         .bind(payload.category_id)
         .bind(auth_user.user_id)
         .fetch_optional(&state.pool)
@@ -113,7 +114,7 @@ pub async fn create_category_expense(
         .ok_or(AppError::Validation("Catégorie inconnue".to_string()))?;
 
     let expense = sqlx::query_as::<_, Expense>(
-        "INSERT INTO expense (user_id, category_id, month, label, amount) VALUES (?, ?, ?, ?, ?) RETURNING *"
+        "INSERT INTO expense (user_id, category_id, month, label, amount) VALUES ($1, $2, $3, $4, $5) RETURNING *"
     )
         .bind(auth_user.user_id)
         .bind(payload.category_id)
@@ -136,7 +137,7 @@ pub async fn modify_expense(
     validate_amount(payload.amount)?;
 
     if let Some(category_id) = payload.category_id {
-        sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = ? AND user_id = ?")
+        sqlx::query_scalar::<_, i64>("SELECT id FROM category WHERE id = $1 AND user_id = $2")
             .bind(category_id)
             .bind(auth_user.user_id)
             .fetch_optional(&state.pool)
@@ -145,7 +146,7 @@ pub async fn modify_expense(
     }
 
     let expense = sqlx::query_as::<_, Expense>(
-        "UPDATE expense SET label = ?, amount = ?, category_id = COALESCE(?, category_id) WHERE id = ? AND user_id = ? RETURNING *"
+        "UPDATE expense SET label = $1, amount = $2, category_id = COALESCE($3, category_id) WHERE id = $4 AND user_id = $5 RETURNING *"
     )
         .bind(label)
         .bind(payload.amount)
@@ -164,7 +165,7 @@ pub async fn delete_expense(
     auth_user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<StatusCode, AppError> {
-    let result = sqlx::query("DELETE FROM expense WHERE id = ? AND user_id = ?")
+    let result = sqlx::query("DELETE FROM expense WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(auth_user.user_id)
         .execute(&state.pool)

@@ -62,15 +62,15 @@ pub async fn list_category(
     validate_month(&month)?;
 
     let categories = sqlx::query_as::<_, Category>(
-        "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0) AS amount, c.month, c.created_at 
-            FROM category c LEFT JOIN expense e ON e.category_id = c.id AND e.month = ? 
-            WHERE c.user_id = ? AND (c.month IS NULL OR c.month = ?) GROUP BY c.id ORDER BY c.id",
-    )
-    .bind(&month)
-    .bind(auth_user.user_id)
-    .bind(&month)
-    .fetch_all(&state.pool)
-    .await?;
+        "SELECT c.id, c.user_id, c.label, COALESCE(SUM(e.amount), 0)::BIGINT AS amount, c.month, c.created_at 
+            FROM category c LEFT JOIN expense e ON e.category_id = c.id AND e.month = $1 
+            WHERE c.user_id = $2 AND (c.month IS NULL OR c.month = $3) GROUP BY c.id ORDER BY c.id",
+        )
+        .bind(&month)
+        .bind(auth_user.user_id)
+        .bind(&month)
+        .fetch_all(&state.pool)
+        .await?;
 
     let categories_total: i64 = categories
         .iter()
@@ -114,7 +114,7 @@ pub async fn create_category(
     }
 
     let existing = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT label, month FROM category WHERE user_id = ?",
+        "SELECT label, month FROM category WHERE user_id = $1",
     )
     .bind(auth_user.user_id)
     .fetch_all(&state.pool)
@@ -123,7 +123,7 @@ pub async fn create_category(
     has_name_conflict(&existing, &label, payload.month.as_deref())?;
 
     let category = sqlx::query_as::<_, Category>(
-        "INSERT INTO category (user_id, label, month) VALUES (?, ?, ?) RETURNING *",
+        "INSERT INTO category (user_id, label, month) VALUES ($1, $2, $3) RETURNING *",
     )
     .bind(auth_user.user_id)
     .bind(label)
@@ -140,7 +140,7 @@ pub async fn get_category_by_id(
     State(state): State<AppState>,
 ) -> Result<Json<Category>, AppError> {
     let category =
-        sqlx::query_as::<_, Category>("SELECT * FROM category WHERE id = ? AND user_id = ?")
+        sqlx::query_as::<_, Category>("SELECT * FROM category WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(auth_user.user_id)
             .fetch_optional(&state.pool)
@@ -158,7 +158,7 @@ pub async fn modify_category(
 ) -> Result<Json<Category>, AppError> {
     let label = validate_label(&payload.label)?;
     let own_month = sqlx::query_scalar::<_, Option<String>>(
-        "SELECT month FROM category WHERE id = ? AND user_id = ?",
+        "SELECT month FROM category WHERE id = $1 AND user_id = $2",
     )
     .bind(id)
     .bind(auth_user.user_id)
@@ -167,7 +167,7 @@ pub async fn modify_category(
     .ok_or(AppError::NotFound)?;
 
     let existing = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT label, month FROM category WHERE user_id = ? AND id != ?",
+        "SELECT label, month FROM category WHERE user_id = $1 AND id != $2",
     )
     .bind(auth_user.user_id)
     .bind(id)
@@ -177,7 +177,7 @@ pub async fn modify_category(
     has_name_conflict(&existing, &label, own_month.as_deref())?;
 
     let category = sqlx::query_as::<_, Category>(
-        "UPDATE category SET label = ? WHERE id = ? AND user_id = ? RETURNING *",
+        "UPDATE category SET label = $1 WHERE id = $2 AND user_id = $3 RETURNING *",
     )
     .bind(label)
     .bind(id)
@@ -194,7 +194,7 @@ pub async fn delete_category(
     auth_user: AuthUser,
     State(state): State<AppState>,
 ) -> Result<StatusCode, AppError> {
-    let result = sqlx::query("DELETE FROM category WHERE id = ? AND user_id = ?")
+    let result = sqlx::query("DELETE FROM category WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(auth_user.user_id)
         .execute(&state.pool)

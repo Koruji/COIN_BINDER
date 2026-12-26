@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+
 #[derive(serde::Deserialize)]
 pub struct Credentials {
     pub email: String,
@@ -8,7 +10,7 @@ pub struct Credentials {
 pub struct User {
     pub id: i64,
     pub email: String,
-    pub created_at: String,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(serde::Serialize)]

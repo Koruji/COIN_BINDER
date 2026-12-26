@@ -24,7 +24,7 @@ impl FromRequestParts<AppState> for AuthUser {
 
         let user_id = sqlx::query_scalar::<_, i64>(
             "SELECT user_id FROM session
-                WHERE token_hash = ? AND expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+                WHERE token_hash = $1 AND expires_at > now()",
         )
         .bind(session::hash_token(token))
         .fetch_optional(&state.pool)

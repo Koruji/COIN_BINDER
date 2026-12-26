@@ -66,7 +66,7 @@ pub async fn login(
     let email = credentials.email.trim().to_lowercase();
 
     let account =
-        sqlx::query_as::<_, (i64, String)>("SELECT id, password_hash FROM users WHERE email = ?")
+        sqlx::query_as::<_, (i64, String)>("SELECT id, password_hash FROM users WHERE email = $1")
             .bind(&email)
             .fetch_optional(&state.pool)
             .await?;
@@ -86,7 +86,7 @@ pub async fn login(
 
     sqlx::query(
         "INSERT INTO session (token_hash, user_id, expires_at)
-            VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ? || ' seconds'))",
+            VALUES ($1, $2, now() + $3 * INTERVAL '1 second')",
     )
     .bind(session::hash_token(&token))
     .bind(user_id)
@@ -94,7 +94,7 @@ pub async fn login(
     .execute(&state.pool)
     .await?;
 
-    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = ?")
+    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = $1")
         .bind(user_id)
         .fetch_one(&state.pool)
         .await?;
@@ -115,7 +115,7 @@ pub async fn me(
 ) -> Result<Json<SessionUser>, AppError> {
     let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
 
-    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = ?")
+    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = $1")
         .bind(auth_user.user_id)
         .fetch_one(&state.pool)
         .await?;
@@ -133,7 +133,7 @@ pub async fn logout(
 ) -> Result<impl IntoResponse, AppError> {
     let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
 
-    sqlx::query("DELETE FROM session WHERE token_hash = ?")
+    sqlx::query("DELETE FROM session WHERE token_hash = $1")
         .bind(session::hash_token(token))
         .execute(&state.pool)
         .await?;
