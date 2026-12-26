@@ -98,9 +98,15 @@ test("sends a strict csp with the page", async ({ page }) => {
 test("forces https once the site is served over https", async ({ page }) => {
   const http = await page.request.get(CLIENT_URL);
   const https = await page.request.get(CLIENT_HTTPS_URL, { ignoreHTTPSErrors: true });
+  const proxied = await page.request.get(CLIENT_URL, {
+    headers: { "X-Forwarded-Proto": "https" },
+  });
+  const api = await page.request.get(`${API_URL}/health`);
 
   expect(http.headers()["strict-transport-security"]).toBeUndefined();
   expect(https.headers()["strict-transport-security"]).toBe("max-age=31536000");
+  expect(proxied.headers()["strict-transport-security"]).toBe("max-age=31536000");
+  expect(api.headers()["strict-transport-security"]).toBe("max-age=31536000");
 });
 
 test("uses the app without any csp violation", async ({ page }) => {
