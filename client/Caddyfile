@@ -1,12 +1,23 @@
+(hsts) {
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
+}
+
 {$SITE_ADDRESS::80} {
 	root * /srv
 	encode
+	import hsts
 
 	header {
-		{$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' {$API_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		{$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' {$API_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 		X-Content-Type-Options nosniff
 	}
 
 	try_files {path} /index.html
 	file_server
+}
+
+{$API_ADDRESS:http://api.localhost} {
+	import hsts
+	reverse_proxy api:3000
 }

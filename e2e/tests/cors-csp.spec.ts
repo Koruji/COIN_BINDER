@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL, CLIENT_URL } from "../env";
+import { API_URL, CLIENT_HTTPS_URL, CLIENT_URL } from "../env";
 import { addExpense, closeDialog, createCategories, openExpenses, unique } from "./helpers";
 
 const OTHER_SITE = "http://localhost:9999/";
@@ -90,8 +90,17 @@ test("sends a strict csp with the page", async ({ page }) => {
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
+      "upgrade-insecure-requests",
     ]),
   );
+});
+
+test("forces https once the site is served over https", async ({ page }) => {
+  const http = await page.request.get(CLIENT_URL);
+  const https = await page.request.get(CLIENT_HTTPS_URL, { ignoreHTTPSErrors: true });
+
+  expect(http.headers()["strict-transport-security"]).toBeUndefined();
+  expect(https.headers()["strict-transport-security"]).toBe("max-age=31536000");
 });
 
 test("uses the app without any csp violation", async ({ page }) => {
