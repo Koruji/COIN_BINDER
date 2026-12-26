@@ -10,6 +10,8 @@
 
 Auteur : [@Koruji](https://github.com/Koruji)
 
+Application en ligne : [app.coinbinder.fr](https://app.coinbinder.fr)
+
 Le reste de la documentation (détail des fonctionnalités) est dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki).
 
 ## Stack
@@ -28,6 +30,7 @@ Le reste de la documentation (détail des fonctionnalités) est dans le [Wiki](h
 ├── api/            API REST en Rust
 │   ├── migrations/ Schéma SQL (appliqué au démarrage)
 │   └── src/        routes, modèles, erreurs, auth
+├── backup/         Sauvegarde quotidienne de la base
 ├── client/         Application Expo / React Native
 ├── shared/         Logos et pièce de chargement
 ├── openapi.yaml    Contrat d'API
@@ -107,8 +110,7 @@ Variables de Caddy :
 |---|---|---|
 | `API_URL` | aucun | URL de l'API autorisée par la CSP, identique à `EXPO_PUBLIC_API_URL` |
 | `CSP_HEADER` | `Content-Security-Policy-Report-Only` | `Content-Security-Policy` pour bloquer les violations |
-| `SITE_ADDRESS` | `:80` | Domaine du client. Avec un nom de domaine, Caddy active HTTPS |
-| `API_ADDRESS` | `http://api.localhost` | Domaine de l'API, transmis au service `api` |
+| `SITE_ADDRESS` | `:80` | Adresse servie par Caddy |
 
 La configuration est justifiée dans le Wiki : [CORS, CSP et HTTPS](https://github.com/Koruji/COIN_BINDER/wiki/CORS-CSP-HTTPS).
 
@@ -123,6 +125,10 @@ docker compose up
 ```
 
 Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:8080).
+
+## Déploiement
+
+L'application est hébergée sur Railway : le client et l'API ont chacun leur `Dockerfile`, et la base est sauvegardée chaque nuit. La mise en ligne, les variables, la restauration et le retour en arrière sont dans le Wiki : [Déploiement](https://github.com/Koruji/COIN_BINDER/wiki/Déploiement).
 
 ## Endpoints
 
