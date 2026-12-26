@@ -1,4 +1,20 @@
 services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: coin_binder
+      POSTGRES_PASSWORD: coin_binder
+      POSTGRES_DB: coin_binder
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "coin_binder"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   api:
     image: rust:latest
     working_dir: /app
@@ -59,5 +75,6 @@ services:
       - ./openapi.yaml:/openapi.yaml:ro
 
 volumes:
+  db_data:
   api_target:
   cargo_registry:
