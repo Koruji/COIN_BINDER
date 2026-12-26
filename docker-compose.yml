@@ -24,6 +24,17 @@ services:
       - api_target:/app/target
       - cargo_registry:/usr/local/cargo/registry
 
+  web:
+    image: caddy:2
+    profiles: [web]
+    environment:
+      API_URL: http://localhost:3000
+    ports:
+      - "8081:80"
+    volumes:
+      - ./client/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./client/dist:/srv:ro
+
   swagger:
     image: swaggerapi/swagger-ui
     ports:

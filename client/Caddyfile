@@ -1,0 +1,12 @@
+{$SITE_ADDRESS::80} {
+	root * /srv
+	encode
+
+	header {
+		{$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' {$API_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+	}
+
+	try_files {path} /index.html
+	file_server
+}
