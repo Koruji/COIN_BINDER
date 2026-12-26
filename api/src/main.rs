@@ -1,10 +1,9 @@
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderName, HeaderValue, Method};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::{Router, routing::get, routing::post};
 
 mod auth;
 mod config;
+mod cors;
 mod csrf;
 mod db;
 mod error;
@@ -16,7 +15,6 @@ mod session;
 mod state;
 
 use state::AppState;
-use tower_http::cors::CorsLayer;
 
 #[tokio::main]
 async fn main() {
@@ -62,23 +60,12 @@ async fn main() {
             config.client_origin.clone(),
             csrf::verify_origin,
         ))
-        .layer(cors(&config.client_origin))
+        .layer(cors::cors(&config.client_origin))
+        .layer(from_fn(cors::preflight_status))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     axum::serve(listener, app).await.unwrap();
-}
-
-fn cors(client_origin: &str) -> CorsLayer {
-    let origin = client_origin
-        .parse::<HeaderValue>()
-        .expect("CLIENT_ORIGIN invalide");
-
-    CorsLayer::new()
-        .allow_origin(origin)
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
-        .allow_headers([CONTENT_TYPE, HeaderName::from_static(csrf::HEADER_NAME)])
-        .allow_credentials(true)
 }
 
 async fn health_check() -> &'static str {

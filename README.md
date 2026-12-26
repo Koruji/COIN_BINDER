@@ -31,7 +31,7 @@ Le reste de la documentation (détail des fonctionnalités) est dans le [Wiki](h
 ├── client/         Application Expo / React Native
 ├── shared/         Logos et pièce de chargement
 ├── openapi.yaml    Contrat d'API
-└── docker-compose.yml   Swagger UI sur le contrat
+└── docker-compose.yml   API, build web (Caddy), e2e et Swagger UI
 ```
 
 ## Lancer le projet
@@ -81,6 +81,29 @@ docker run --rm cloudflare/cloudflared:latest tunnel --url http://host.docker.in
 Mets l'adresse `https://….trycloudflare.com` affichée dans `EXPO_PUBLIC_API_URL`, puis relance Expo. Elle change à chaque lancement et rend l'API accessible depuis Internet : ferme le tunnel après usage.
 
 Au premier lancement, crée un compte depuis l'écran de connexion.
+
+### Build web avec la CSP
+
+Le serveur de développement d'Expo n'envoie pas les en-têtes de sécurité. Pour les tester, [Caddy](https://caddyserver.com) sert le build web avec la configuration de [`client/Caddyfile`](client/Caddyfile). Arrête Expo avant, car le port 8081 est le même. Dans `client/.env`, `EXPO_PUBLIC_API_URL` doit valoir `http://localhost:3000`, car cette adresse est figée dans le build :
+
+```bash
+cd client
+npx expo export --platform web --clear
+docker compose up api web
+```
+
+L'application est alors sur `http://localhost:8081`. La CSP y est en `Report-Only` : les violations s'affichent dans la console sans être bloquées.
+
+Variables de Caddy :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `API_URL` | aucun | URL de l'API autorisée par la CSP, identique à `EXPO_PUBLIC_API_URL` |
+| `CSP_HEADER` | `Content-Security-Policy-Report-Only` | `Content-Security-Policy` pour bloquer les violations |
+| `SITE_ADDRESS` | `:80` | Domaine du client. Avec un nom de domaine, Caddy active HTTPS |
+| `API_ADDRESS` | `http://api.localhost` | Domaine de l'API, transmis au service `api` |
+
+La configuration est justifiée dans le Wiki : [CORS, CSP et HTTPS](https://github.com/Koruji/COIN_BINDER/wiki/CORS-CSP-HTTPS).
 
 ### Documentation de l'API
 
@@ -139,10 +162,10 @@ npm run test:coverage # couverture
 cd e2e
 npm install
 npx playwright install chromium
-npm test              # lance l'API et le client web, ou réutilise ceux déjà démarrés
+npm test              # construit le client web, puis lance l'API et Caddy
 ```
 
-En local, les e2e utilisent le service Docker `api-e2e` (port 3100, base `api/e2e.db`), séparé de la base de développement. Détails dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Tests-e2e).
+En local, les e2e utilisent le service Docker `api-e2e` (port 3100, base `api/e2e.db`), séparé de la base de développement. Ils tournent sur le build web servi par Caddy, CSP active, ce qui demande Docker. Détails dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Tests-e2e).
 
 La CI ([`.github/workflows`](.github/workflows)) exécute ces vérifications sur chaque pull request.
 

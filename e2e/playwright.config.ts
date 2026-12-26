@@ -1,7 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
-import { API_URL, CI } from "./env";
+import { API_URL, CI, CLIENT_URL } from "./env";
 
-const clientPort = 8082;
 const sessionFile = "test-results/session.json";
 
 export default defineConfig({
@@ -13,7 +12,7 @@ export default defineConfig({
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: `http://localhost:${clientPort}`,
+    baseURL: CLIENT_URL,
     locale: "fr-FR",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
@@ -38,15 +37,14 @@ export default defineConfig({
       url: `${API_URL}/health`,
       reuseExistingServer: !CI,
       timeout: 300_000,
-      env: { DATABASE_URL: "sqlite://e2e.db", CLIENT_ORIGIN: `http://localhost:${clientPort}` },
+      env: { DATABASE_URL: "sqlite://e2e.db", CLIENT_ORIGIN: CLIENT_URL },
     },
     {
-      command: `npx expo start --web --port ${clientPort}`,
-      cwd: "../client",
-      url: `http://localhost:${clientPort}`,
-      reuseExistingServer: !CI,
-      timeout: 180_000,
-      env: { EXPO_PUBLIC_API_URL: API_URL, CI: "1" },
+      command: "npm run client",
+      url: CLIENT_URL,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      env: { EXPO_PUBLIC_API_URL: API_URL, API_URL, CI: "1" },
     },
   ],
 });
