@@ -1,5 +1,5 @@
 (hsts) {
-	@https protocol https
+	@https `{http.request.scheme} == "https" || header({"X-Forwarded-Proto": "https"})`
 	header @https Strict-Transport-Security "max-age=31536000"
 }
 
@@ -15,9 +15,4 @@
 
 	try_files {path} /index.html
 	file_server
-}
-
-{$API_ADDRESS:http://api.localhost} {
-	import hsts
-	reverse_proxy api:3000
 }
