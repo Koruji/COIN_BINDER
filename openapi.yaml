@@ -1,13 +1,150 @@
 openapi: 3.0.3
 info:
   title: COIN_BINDER_API
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: http://localhost:3000
 tags:
+  - name: auth
   - name: categories
   - name: summary
+security:
+  - cookieAuth: []
 paths:
+  /register:
+    post:
+      tags:
+        - auth
+      summary: Create an account
+      description: Does not open a session, call /login afterwards.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccount'
+            example:
+              email: johndoe@example.com
+              password: im-a-password
+      responses:
+        '201':
+          description: Account created, without a response body
+        '400':
+          description: Invalid request, email or password length
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalidEmail:
+                  summary: Invalid email
+                  value:
+                    message: L’identifiant doit être une adresse email
+                emailLength:
+                  summary: Email too long
+                  value:
+                    message: L'identifiant ne doit pas dépasser 254 caractères
+                passwordLength:
+                  summary: Password too short or too long
+                  value:
+                    message: Le mot de passe doit faire entre 12 et 128 caractères
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Email already used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Un compte existe déjà avec cet identifiant
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /login:
+    post:
+      tags: 
+        - auth
+      summary: Log in and open a session
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+            example:
+              email: johndoe@example.com
+              password: im-a-password
+      responses:
+        '200':
+          description: Logged in, the session cookie is set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: session=<token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Wrong email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Identifiant ou mot de passe incorrect
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /logout:
+    post:
+      tags:
+        - auth
+      summary: Close the current session
+      operationId: logout
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '204':
+          description: Session deleted and cookie removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me:
+    get:
+      tags:
+        - auth
+      summary: Get the logged-in user's profile
+      operationId: getUserProfil
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionUser'
+              example:
+                id: 1
+                email: johndoe@example.com
+                created_at: "2026-10-01T09:30:00Z"
+                csrf_token: 5b713a9a28869fa2499397646571279b06aefd5c93591b4464989c395a321ae9
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /categories:
     get:
       tags:
@@ -56,6 +193,8 @@ paths:
                   created_at: "2026-10-01T09:33:00Z"
         '400':
           $ref: '#/components/responses/InvalidMonth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -63,6 +202,9 @@ paths:
         - categories
       summary: Create a new category
       operationId: createCategory
+      security:
+        - cookieAuth: []
+          csrfToken: []
       requestBody:
         required: true
         content:
@@ -86,6 +228,10 @@ paths:
                 created_at: "2026-10-01T09:32:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/CategoryLabelConflict'
         '500':
@@ -111,6 +257,8 @@ paths:
                 label: Courses
                 amount: 21595
                 created_at: "2026-10-01T09:30:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -120,6 +268,9 @@ paths:
         - categories
       summary: Update a category by ID
       operationId: updateCategoryById
+      security:
+        - cookieAuth: []
+          csrfToken: []
       parameters:
         - $ref: '#/components/parameters/categoryId'
       requestBody:
@@ -145,6 +296,10 @@ paths:
                 created_at: "2026-10-01T09:31:00Z"
         '400':
           $ref: '#/components/responses/InvalidCategoryLabel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/CategoryLabelConflict'
         '404':
@@ -156,11 +311,18 @@ paths:
         - categories
       summary: Delete a category by ID
       operationId: deleteCategoryById
+      security:
+        - cookieAuth: []
+          csrfToken: []
       parameters:
         - $ref: '#/components/parameters/categoryId'
       responses:
         '204':
           description: Category deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -280,6 +442,8 @@ paths:
                       month: "2026-10"
                       amount: 699
                       created_at: "2026-10-15T07:00:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -290,6 +454,9 @@ paths:
         - categories
       summary: Create a new expense for a category
       operationId: createExpenseForCategory
+      security:
+        - cookieAuth: []
+          csrfToken: []
       requestBody:
         required: true
         content:
@@ -318,6 +485,10 @@ paths:
                 created_at: "2026-10-05T07:00:00Z"
         '400':
           $ref: '#/components/responses/InvalidExpense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
   /categories/expenses/{expenseId}:
@@ -343,6 +514,8 @@ paths:
                 month: "2026-10"
                 amount: 5430
                 created_at: "2026-10-02T18:12:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -352,6 +525,9 @@ paths:
         - categories
       summary: Update an expense by ID
       operationId: updateExpenseById
+      security:
+        - cookieAuth: []
+          csrfToken: []
       parameters:
         - $ref: '#/components/parameters/expenseId'
       requestBody:
@@ -381,6 +557,10 @@ paths:
                 created_at: "2026-10-03T07:45:00Z"
         '400':
           $ref: '#/components/responses/InvalidExpense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -390,11 +570,18 @@ paths:
         - categories
       summary: Delete an expense by ID
       operationId: deleteExpenseById
+      security:
+        - cookieAuth: []
+          csrfToken: []
       parameters:
         - $ref: '#/components/parameters/expenseId'
       responses:
         '204':
           description: Expense deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -429,9 +616,23 @@ paths:
                     categories_expenses: 0
         '400':
           $ref: '#/components/responses/InvalidMonth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: >-
+        Required with the session cookie on every POST, PUT and DELETE request.
+        Returned by /login and /me, tied to the session.
   parameters:
     month:
       name: month
@@ -454,6 +655,52 @@ components:
         type: integer
         format: int64
   schemas:
+    NewAccount:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Leading and trailing spaces are removed, case is ignored. Unique.
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    User:
+      type: object
+      required: [id, email, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          format: date-time
+    SessionUser:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [csrf_token]
+          properties:
+            csrf_token:
+              type: string
+              description: Token to send in the X-CSRF-Token header of write requests.
     Category:
       type: object
       required: [id, user_id, label, amount, created_at]
@@ -594,8 +841,11 @@ components:
     ExpenseLabel:
       type: string
       minLength: 1
+      maxLength: 50
       pattern: '\S'
-      description: Expense's label, not empty
+      description: >-
+        Expense's label, from 1 to 50 characters. Leading and trailing spaces are
+        removed before validation and saving.
     ExpenseAmount:
       type: integer
       format: int64
@@ -657,6 +907,10 @@ components:
               summary: Empty label
               value:
                 message: Le libellé est obligatoire
+            labelTooLong:
+              summary: Label too long
+              value:
+                message: Le libellé ne doit pas dépasser 50 caractères
             invalidAmount:
               summary: Invalid amount
               value:
@@ -683,3 +937,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Request from another origin, or missing or invalid CSRF token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: requête refusée
+    Unauthorized:
+      description: Missing, invalid or expired session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: non autorisé

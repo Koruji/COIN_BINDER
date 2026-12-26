@@ -1,8 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_URL, CI, CLIENT_URL } from "./env";
 
-const CI = Boolean(process.env.CI);
-const apiPort = CI ? 3000 : 3100;
-const clientPort = 8082;
+const sessionFile = "test-results/session.json";
 
 export default defineConfig({
   testDir: "./tests",
@@ -13,31 +12,42 @@ export default defineConfig({
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: `http://localhost:${clientPort}`,
+    baseURL: CLIENT_URL,
     locale: "fr-FR",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "setup", testMatch: "auth.setup.ts" },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], storageState: sessionFile },
+      dependencies: ["setup"],
+    },
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"], storageState: sessionFile },
+      dependencies: ["setup"],
+    },
   ],
   webServer: [
     {
       command: CI ? "cargo run" : "docker compose up api-e2e",
       cwd: CI ? "../api" : "..",
-      url: `http://localhost:${apiPort}/health`,
+      url: `${API_URL}/health`,
       reuseExistingServer: !CI,
       timeout: 300_000,
-      env: { DATABASE_URL: "sqlite://e2e.db" },
+      env: {
+        DATABASE_URL: "postgres://coin_binder:coin_binder@localhost:5432/coin_binder_e2e",
+        CLIENT_ORIGIN: CLIENT_URL,
+      },
     },
     {
-      command: `npx expo start --web --port ${clientPort}`,
-      cwd: "../client",
-      url: `http://localhost:${clientPort}`,
-      reuseExistingServer: !CI,
-      timeout: 180_000,
-      env: { EXPO_PUBLIC_API_URL: `http://localhost:${apiPort}`, CI: "1" },
+      command: "npm run client",
+      url: CLIENT_URL,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      env: { EXPO_PUBLIC_API_URL: API_URL, API_URL, CI: "1" },
     },
   ],
 });

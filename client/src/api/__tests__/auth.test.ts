@@ -1,0 +1,69 @@
+import { getMe, login, logout } from "@/api/auth";
+import { request, setCsrfToken } from "@/api/request";
+
+const mockFetch = jest.fn();
+const user = { id: 1, email: "john@example.com", created_at: "2026-10-01T00:00:00Z" };
+const credentials = { email: user.email, password: "im-a-password" };
+
+function respond(body?: unknown) {
+  mockFetch.mockResolvedValueOnce({
+    ok: true,
+    status: 200,
+    text: async () => (body === undefined ? "" : JSON.stringify(body)),
+  });
+}
+
+function sentHeaders() {
+  return mockFetch.mock.lastCall?.[1].headers;
+}
+
+describe("csrf token", () => {
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.EXPO_PUBLIC_API_URL;
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+    process.env.EXPO_PUBLIC_API_URL = "http://api.test";
+    setCsrfToken(undefined);
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    process.env.EXPO_PUBLIC_API_URL = originalUrl;
+  });
+
+  it.each([
+    ["login", () => login(credentials)],
+    ["me", () => getMe()],
+  ])("keeps the token of %s out of the user and sends it on writes", async (_name, open) => {
+    respond({ ...user, csrf_token: "abc" });
+    await expect(open()).resolves.toEqual(user);
+
+    for (const method of ["POST", "PUT", "DELETE"] as const) {
+      respond();
+      await request(method, "/categories/1");
+      expect(sentHeaders()).toEqual({ "X-CSRF-Token": "abc" });
+    }
+  });
+
+  it("does not send the token on reads", async () => {
+    setCsrfToken("abc");
+    respond([]);
+
+    await request("GET", "/categories");
+
+    expect(sentHeaders()).toEqual({});
+  });
+
+  it("sends the token on logout then forgets it", async () => {
+    setCsrfToken("abc");
+    respond();
+    await logout();
+    expect(sentHeaders()).toEqual({ "X-CSRF-Token": "abc" });
+
+    respond();
+    await request("POST", "/login", credentials);
+    expect(sentHeaders()).toEqual({ "Content-Type": "application/json" });
+  });
+});

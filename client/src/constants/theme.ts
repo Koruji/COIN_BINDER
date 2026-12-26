@@ -2,6 +2,7 @@ export type Palette = {
   background: string;
   card: string;
   secondaryText: string;
+  muted: string;
   border: string;
   text: string;
   onColor: string;
@@ -26,6 +27,7 @@ export const darkColors: Palette = {
   background: "#2E2618",
   card: "#3A3122",
   secondaryText: "#A3947A",
+  muted: "#A3947A",
   border: "#C9B89B",
   text: "#F4EFE3",
   onColor: "#2E2618",
@@ -45,6 +47,7 @@ export const lightColors: Palette = {
   background: "#F4EFE3",
   card: "#FBF7EC",
   secondaryText: "#5E5343",
+  muted: "#A3947A",
   border: "#C9B89B",
   text: "#2E2618",
   onColor: "#FBF7EC",

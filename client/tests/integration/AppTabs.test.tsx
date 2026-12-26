@@ -12,6 +12,9 @@ import { useSideNav } from "@/hooks/useSideNav";
 
 jest.mock("expo-router/build/testing-library/mocks", () => ({}));
 jest.mock("@/hooks/useSideNav");
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ signOut: jest.fn() }),
+}));
 
 const mockUseSideNav = jest.mocked(useSideNav);
 

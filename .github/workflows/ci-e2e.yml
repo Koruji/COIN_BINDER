@@ -6,6 +6,7 @@ on:
       - "api/**"
       - "client/**"
       - "e2e/**"
+      - "docker-compose.yml"
       - ".github/workflows/ci-e2e.yml"
   push:
     branches: [main, develop]
@@ -22,6 +23,19 @@ jobs:
     name: E2E (Playwright, web)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: coin_binder
+          POSTGRES_PASSWORD: coin_binder
+          POSTGRES_DB: coin_binder_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U coin_binder"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

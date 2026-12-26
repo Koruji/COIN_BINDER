@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+
 #[derive(sqlx::FromRow, serde::Serialize)]
 pub struct Category {
     pub id: i64,
@@ -5,7 +7,7 @@ pub struct Category {
     pub label: String,
     pub amount: i64,
     pub month: Option<String>,
-    pub created_at: String,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(serde::Serialize)]
@@ -16,7 +18,7 @@ pub struct MonthlyCategory {
     pub amount: i64,
     pub ratio: f64,
     pub month: Option<String>,
-    pub created_at: String,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(serde::Deserialize)]

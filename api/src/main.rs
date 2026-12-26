@@ -1,16 +1,23 @@
+use axum::http::HeaderValue;
+use axum::http::header::STRICT_TRANSPORT_SECURITY;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::{Router, routing::get, routing::post};
+use tower_http::set_header::SetResponseHeaderLayer;
 
 mod auth;
 mod config;
+mod cors;
+mod csrf;
 mod db;
 mod error;
 mod json;
 mod models;
+mod password;
 mod routes;
+mod session;
 mod state;
 
 use state::AppState;
-use tower_http::cors::CorsLayer;
 
 #[tokio::main]
 async fn main() {
@@ -23,6 +30,10 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health_check))
+        .route("/register", post(routes::auth::register))
+        .route("/login", post(routes::auth::login))
+        .route("/logout", post(routes::auth::logout))
+        .route("/me", get(routes::auth::me))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),
@@ -48,7 +59,16 @@ async fn main() {
                 .delete(routes::expense::delete_expense),
         )
         .route("/summary", get(routes::summary::get_summary))
-        .layer(CorsLayer::permissive())
+        .layer(from_fn_with_state(
+            config.client_origin.clone(),
+            csrf::verify_origin,
+        ))
+        .layer(cors::cors(&config.client_origin))
+        .layer(from_fn(cors::preflight_status))
+        .layer(SetResponseHeaderLayer::overriding(
+            STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000"),
+        ))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
