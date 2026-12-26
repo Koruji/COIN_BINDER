@@ -54,7 +54,7 @@ Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `DATABASE_URL` | `sqlite://coin_binder.db` | Base de données |
-| `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée par le CORS, sans `/` final |
+| `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée (CORS et écritures), sans `/` final |
 
 ### Client
 
@@ -110,7 +110,7 @@ Swagger UI est alors disponible sur [http://localhost:8080](http://localhost:808
 | `GET` `PUT` `DELETE` | `/categories/expenses/{id}` | Lit, modifie, supprime une dépense |
 | `GET` | `/summary?month=YYYY-MM` | Totaux du mois, avec et sans les dépenses obligatoires |
 
-Les routes demandent une session, sauf `/register` et `/login` : sans session valide, elles répondent `401`. Chacun n'accède qu'à ses propres données. Les règles sont détaillées dans le [Wiki](https://github.com/Koruji/COIN_BINDER/wiki/Authentification).
+Les routes demandent une session, sauf `/register` et `/login` : sans session valide, elles répondent `401`. Chacun n'accède qu'à ses propres données. Avec une session, les écritures (`POST`, `PUT`, `DELETE`) demandent aussi l'en-tête `X-CSRF-Token`, dont la valeur est renvoyée par `/login` et `/me` : sans lui, ou depuis une autre origine, elles répondent `403`. Les règles sont détaillées dans le Wiki : [Authentification](https://github.com/Koruji/COIN_BINDER/wiki/Authentification) et [Sécurité](https://github.com/Koruji/COIN_BINDER/wiki/Sécurité).
 
 Le nom d'une catégorie fait de 1 à 30 caractères, les espaces au début et à la fin étant retirés. Il est unique par utilisateur, sans tenir compte des majuscules, sauf entre deux catégories ponctuelles de mois différents. À la création comme au renommage, un nom vide ou trop long renvoie une erreur `400`, et un nom déjà utilisé une erreur `409`.
 
