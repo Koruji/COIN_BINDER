@@ -14,7 +14,10 @@ import { useSideNav } from "@/hooks/useSideNav";
 jest.mock("expo-router/build/testing-library/mocks", () => ({}));
 jest.mock("@/hooks/useSideNav");
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ signOut: jest.fn() }),
+  useAuth: () => ({
+    state: { status: "authenticated", user: { username: "John", email: "john@example.com" } },
+    signOut: jest.fn(),
+  }),
 }));
 
 const mockUseSideNav = jest.mocked(useSideNav);
@@ -85,17 +88,17 @@ describe("AppTabs", () => {
   });
 
   test.each([
-    ["Historique", "/history"],
-    ["Gestionnaire du foyer", "/household"],
-    ["Paramètres", "/settings"],
-  ])("opens the %s placeholder page", async (name, path) => {
+    ["Historique", "/history", "Page en maintenance ..."],
+    ["Gestionnaire du foyer", "/household", "Page en maintenance ..."],
+    ["Paramètres", "/settings", "Fiche perso"],
+  ])("opens the %s page", async (name, path, text) => {
     const user = userEvent.setup();
     const router = await renderTabs({ hasHousehold: true });
 
     await user.press(tab(name));
 
     expect(router.getPathname()).toBe(path);
-    expect(screen.getByText("Page en maintenance ...")).toBeOnTheScreen();
+    expect(screen.getByText(text)).toBeOnTheScreen();
     expect(tab(name)).toBeSelected();
     expect(tab("Menu")).not.toBeSelected();
   });
