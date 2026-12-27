@@ -13,8 +13,6 @@ type HeaderProps = {
   avatar?: ImageSource;
   month: number;
   year: number;
-  remaining: string;
-  savings: string;
   expenses: string | null;
   onPreviousMonth?: () => void;
   onNextMonth?: () => void;
@@ -39,6 +37,8 @@ function createStyles(scale: number, colors: Palette) {
       justifyContent: "space-between",
     },
     greeting: {
+      flexShrink: 1,
+      marginRight: s(12),
       marginTop: s(8),
       color: colors.text,
       fontFamily: fonts.titleRegular,
@@ -61,32 +61,11 @@ function createStyles(scale: number, colors: Palette) {
     summary: {
       paddingHorizontal: s(4),
     },
-    mainRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingBottom: s(12),
-    },
-    mainLabel: {
-      color: colors.income,
-      fontFamily: fonts.monoRegular,
-      fontSize: s(12),
-    },
-    mainAmount: {
-      color: colors.income,
-      fontFamily: fonts.monoBold,
-      fontSize: s(17),
-    },
-    divider: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderStyle: "dotted",
-      borderColor: colors.secondaryText,
-    },
     detailRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingTop: s(14),
+      paddingVertical: s(6),
     },
     detail: {
       fontFamily: fonts.monoRegular,
@@ -100,8 +79,6 @@ export function Header({
   avatar,
   month,
   year,
-  remaining,
-  savings,
   expenses,
   onPreviousMonth,
   onNextMonth,
@@ -114,7 +91,7 @@ export function Header({
     <View style={styles.wrapper}>
       <View>
         <View style={styles.top} pointerEvents="none">
-          <Text style={styles.greeting}>
+          <Text style={styles.greeting} numberOfLines={1}>
             Bonjour, <Text style={styles.name}>{userName} !</Text>
           </Text>
           <Image
@@ -126,19 +103,6 @@ export function Header({
         </View>
         <BinderCard title="Résumé du mois" color={colors.text} style={styles.card}>
           <View style={styles.summary}>
-            <View style={styles.mainRow}>
-              <Text style={styles.mainLabel}>Reste à vivre</Text>
-              <Text style={styles.mainAmount}>{remaining}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.detailRow}>
-              <Text style={[styles.detail, { color: colors.savings }]}>
-                Economies
-              </Text>
-              <Text style={[styles.detail, { color: colors.savings }]}>
-                {savings}
-              </Text>
-            </View>
             <View style={styles.detailRow}>
               <Text style={[styles.detail, { color: colors.mandatory }]}>
                 Dépenses

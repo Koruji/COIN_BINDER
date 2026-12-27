@@ -24,7 +24,7 @@ beforeEach(() => {
 
 async function fillAndSubmit(email: string, password: string) {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Identifiant"), email);
+  await user.type(screen.getByLabelText("Adresse e-mail"), email);
   await user.type(screen.getByLabelText("Mot de passe"), password);
   await user.press(screen.getByRole("button", { name: "Se connecter" }));
 }
@@ -42,12 +42,12 @@ describe("LoginScreen", () => {
   });
 
   test("shows the API message when the credentials are wrong", async () => {
-    signIn.mockRejectedValue(new ApiError(401, "Identifiant ou mot de passe incorrect"));
+    signIn.mockRejectedValue(new ApiError(401, "Adresse e-mail ou mot de passe incorrect"));
     await render(<LoginScreen onSignUp={jest.fn()} />);
 
     await fillAndSubmit("john@example.com", "wrong");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Identifiant ou mot de passe incorrect");
+    expect(screen.getByRole("alert")).toHaveTextContent("Adresse e-mail ou mot de passe incorrect");
   });
 
   test("asks for both fields before calling the API", async () => {

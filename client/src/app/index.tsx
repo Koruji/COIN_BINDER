@@ -14,6 +14,7 @@ import { ManageCategories } from "@/components/ManageCategories";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
 import { useColors } from "@/constants/theme";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -33,6 +34,8 @@ export default function Index() {
   const colors = useColors();
   const scale = useScale();
   const insets = useSafeAreaInsets();
+  const { state } = useAuth();
+  const username = state.status === "authenticated" ? state.user.username : "";
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState(() => currentPeriod());
@@ -82,11 +85,9 @@ export default function Index() {
             ]}
           >
             <Header
-              userName="Koruji"
+              userName={username}
               month={period.month}
               year={period.year}
-              remaining="1040, 61"
-              savings="100, 00"
               expenses={headerExpenses()}
               onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
               onNextMonth={() => setPeriod(shiftMonth(period, 1))}

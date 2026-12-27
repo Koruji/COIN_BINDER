@@ -34,7 +34,7 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
   async function submit() {
     if (submitting) return;
     if (email.trim() === "" || password === "") {
-      setError(inputError("L’identifiant et le mot de passe sont obligatoires."));
+      setError(inputError("L’adresse e-mail et le mot de passe sont obligatoires."));
       return;
     }
     setSubmitting(true);
@@ -50,7 +50,7 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
   return (
     <AuthLayout title="Connexion">
       <FormField
-        label="Identifiant"
+        label="Adresse e-mail"
         value={email}
         onChangeText={changeEmail}
         inputMode="email"

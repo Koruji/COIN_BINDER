@@ -8,18 +8,16 @@ const defaultProps = {
   userName: "Koruji",
   month: 9,
   year: 2026,
-  remaining: "1040, 61",
-  savings: "100, 00",
   expenses: "1319, 39",
 };
 
 describe("Header", () => {
-  test("displays the user name and the amounts", async () => {
+  test("displays the user name and the expenses only", async () => {
     await render(<Header {...defaultProps} />);
 
     expect(screen.getByText("Koruji !")).toBeOnTheScreen();
-    expect(screen.getByText("1040, 61")).toBeOnTheScreen();
-    expect(screen.getByText("100, 00")).toBeOnTheScreen();
+    expect(screen.queryByText("Reste à vivre")).toBeNull();
+    expect(screen.queryByText("Economies")).toBeNull();
     expect(screen.getByText("1319, 39")).toBeOnTheScreen();
   });
 

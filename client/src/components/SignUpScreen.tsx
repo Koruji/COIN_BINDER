@@ -16,6 +16,7 @@ type SignUpScreenProps = {
   onLogIn: () => void;
 };
 
+const USERNAME_MAX_LENGTH = 30;
 const PASSWORD_MIN_LENGTH = 12;
 const TYPING_PAUSE = 600;
 
@@ -44,9 +45,11 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
+  const emailInput = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const confirmationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -64,6 +67,11 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
 
   function changeEmail(value: string) {
     setEmail(value);
+    setError(null);
+  }
+
+  function changeUsername(value: string) {
+    setUsername(value);
     setError(null);
   }
 
@@ -90,8 +98,14 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
 
   async function submit() {
     if (submitting) return;
-    if (email.trim() === "" || password === "") {
-      setError(inputError("L’identifiant et le mot de passe sont obligatoires."));
+    if (email.trim() === "" || username.trim() === "" || password === "") {
+      setError(
+        inputError("L’identifiant, l’adresse e-mail et le mot de passe sont obligatoires."),
+      );
+      return;
+    }
+    if (Array.from(username.trim()).length > USERNAME_MAX_LENGTH) {
+      setError(inputError(`L’identifiant ne doit pas dépasser ${USERNAME_MAX_LENGTH} caractères.`));
       return;
     }
     if (!longEnough) {
@@ -111,7 +125,7 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
     setSubmitting(true);
     setError(null);
     try {
-      await signUp({ email: email.trim(), password });
+      await signUp({ email: email.trim(), username: username.trim(), password });
     } catch (e) {
       setError(describeError(e));
       setSubmitting(false);
@@ -122,6 +136,18 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
     <AuthLayout title="Créer un compte">
       <FormField
         label="Identifiant"
+        value={username}
+        onChangeText={changeUsername}
+        autoCorrect={false}
+        autoComplete="nickname"
+        enterKeyHint="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => emailInput.current?.focus()}
+        editable={!submitting}
+      />
+      <FormField
+        ref={emailInput}
+        label="Adresse e-mail"
         value={email}
         onChangeText={changeEmail}
         inputMode="email"
