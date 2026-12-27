@@ -4,11 +4,13 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub const LOGIN_WINDOW: Duration = Duration::from_secs(15 * 60);
+pub const REGISTER_WINDOW: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Key {
     LoginEmail(IpAddr, String),
     LoginIp(IpAddr),
+    RegisterIp(IpAddr),
 }
 
 pub struct Rule {

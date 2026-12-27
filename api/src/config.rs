@@ -8,6 +8,7 @@ pub struct Config {
     pub trust_proxy: bool,
     pub login_limit_per_email: usize,
     pub login_limit_per_ip: usize,
+    pub register_limit_per_ip: usize,
 }
 
 impl Default for Config {
@@ -19,6 +20,7 @@ impl Default for Config {
             trust_proxy: false,
             login_limit_per_email: 5,
             login_limit_per_ip: 20,
+            register_limit_per_ip: 5,
         }
     }
 }
@@ -34,6 +36,7 @@ impl Config {
             trust_proxy: read("TRUST_PROXY", default.trust_proxy),
             login_limit_per_email: read("LOGIN_LIMIT_PER_EMAIL", default.login_limit_per_email),
             login_limit_per_ip: read("LOGIN_LIMIT_PER_IP", default.login_limit_per_ip),
+            register_limit_per_ip: read("REGISTER_LIMIT_PER_IP", default.register_limit_per_ip),
         }
     }
 }

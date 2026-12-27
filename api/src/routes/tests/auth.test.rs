@@ -146,7 +146,7 @@ async fn sign_up(state: &AppState, email: &str, username: &str, password: &str) 
         password: password.to_string(),
     };
 
-    register(State(state.clone()), AppJson(registration))
+    register(State(state.clone()), ClientIp(IP), AppJson(registration))
         .await
         .into_response()
         .status()
@@ -314,4 +314,26 @@ async fn keeps_a_logged_in_user_connected_while_logins_are_blocked(pool: Db) {
     }
 
     assert!(authenticate(&state, &headers).await.is_ok());
+}
+
+#[sqlx::test]
+async fn blocks_the_sign_ups_of_an_address_after_5_requests(pool: Db) {
+    let state = state(pool).await;
+
+    assert_eq!(sign_up(&state, "invalid", "Bob", "bob-password").await, 400);
+    assert_eq!(
+        sign_up(&state, "john@example.com", "Bob", "bob-password").await,
+        409
+    );
+    for index in 0..4 {
+        let email = format!("bob{index}@example.com");
+        assert_eq!(sign_up(&state, &email, "Bob", "bob-password").await, 201);
+    }
+
+    for email in ["bob5@example.com", "john@example.com"] {
+        assert_eq!(sign_up(&state, email, "Bob", "bob-password").await, 429);
+    }
+
+    let response = attempt(&state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 200);
 }

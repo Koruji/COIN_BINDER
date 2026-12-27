@@ -5,7 +5,7 @@ use crate::error::AppError;
 use crate::json::AppJson;
 use crate::models::user::{Credentials, Registration, SessionUser, User};
 use crate::password::{hash_password, verify_password};
-use crate::rate_limit::{Key, LOGIN_WINDOW, Rule};
+use crate::rate_limit::{Key, LOGIN_WINDOW, REGISTER_WINDOW, Rule};
 use crate::session;
 use crate::state::AppState;
 use axum::Json;
@@ -69,16 +69,33 @@ fn validate_registration(registration: &Registration) -> Result<(), AppError> {
 
 pub async fn register(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     AppJson(registration): AppJson<Registration>,
 ) -> Result<StatusCode, AppError> {
     validate_registration(&registration)?;
+
+    let rules = [Rule {
+        key: Key::RegisterIp(ip),
+        limit: state.config.register_limit_per_ip,
+        window: REGISTER_WINDOW,
+    }];
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
+
     create_user(
         &state.pool,
         &registration.email,
         &registration.username,
         &registration.password,
     )
-    .await?;
+    .await
+    .inspect_err(|error| {
+        if matches!(error, AppError::Database(_)) {
+            state.limiter.cancel(&rules);
+        }
+    })?;
 
     Ok(StatusCode::CREATED)
 }

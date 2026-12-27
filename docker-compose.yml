@@ -52,6 +52,8 @@ services:
     environment:
       DATABASE_URL: postgres://coin_binder:coin_binder@db-e2e:5432/coin_binder_e2e
       CLIENT_ORIGIN: http://localhost:8082
+      LOGIN_LIMIT_PER_IP: 1000
+      REGISTER_LIMIT_PER_IP: 1000
     depends_on:
       db-e2e:
         condition: service_healthy
