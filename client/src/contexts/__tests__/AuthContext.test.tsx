@@ -14,7 +14,7 @@ const mockRegister = jest.mocked(register);
 const mockLogout = jest.mocked(logout);
 const mockSetHandler = jest.mocked(setUnauthorizedHandler);
 
-const user = { id: 1, email: "john@example.com", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
 
 const renderAuth = () => renderHook(() => useAuth(), { wrapper: AuthProvider });
 
@@ -73,16 +73,17 @@ describe("AuthContext", () => {
 
   it("signs up then signs in with the same credentials", async () => {
     const credentials = { email: user.email, password: "im-a-password" };
+    const registration = { ...credentials, username: user.username };
     mockGetMe.mockRejectedValue(new ApiError(401, "non autorisé"));
     mockRegister.mockResolvedValue();
     mockLogin.mockResolvedValue(user);
     const { result } = await renderAuth();
 
     await act(async () => {
-      await result.current.signUp(credentials);
+      await result.current.signUp(registration);
     });
 
-    expect(mockRegister).toHaveBeenCalledWith(credentials);
+    expect(mockRegister).toHaveBeenCalledWith(registration);
     expect(mockLogin).toHaveBeenCalledWith(credentials);
     expect(result.current.state.status).toBe("authenticated");
   });
@@ -94,7 +95,11 @@ describe("AuthContext", () => {
 
     await act(async () => {
       await expect(
-        result.current.signUp({ email: user.email, password: "im-a-password" }),
+        result.current.signUp({
+          email: user.email,
+          username: user.username,
+          password: "im-a-password",
+        }),
       ).rejects.toBeInstanceOf(ApiError);
     });
 

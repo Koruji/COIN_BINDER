@@ -2,7 +2,7 @@ import { getMe, login, logout } from "@/api/auth";
 import { request, setCsrfToken } from "@/api/request";
 
 const mockFetch = jest.fn();
-const user = { id: 1, email: "john@example.com", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
 const credentials = { email: user.email, password: "im-a-password" };
 
 function respond(body?: unknown) {

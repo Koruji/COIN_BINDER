@@ -12,8 +12,6 @@ function HeaderWithPeriod() {
       userName="Koruji"
       month={period.month}
       year={period.year}
-      remaining="1040,61"
-      savings="100,00"
       expenses="1319,39"
       onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
       onNextMonth={() => setPeriod(shiftMonth(period, 1))}
@@ -27,8 +25,6 @@ describe("[integration] Header", () => {
 
     expect(screen.getByText("Résumé du mois")).toBeOnTheScreen();
     expect(screen.getByText("Koruji !")).toBeOnTheScreen();
-    expect(screen.getByText("1040,61")).toBeOnTheScreen();
-    expect(screen.getByText("100,00")).toBeOnTheScreen();
     expect(screen.getByText("1319,39")).toBeOnTheScreen();
   });
 

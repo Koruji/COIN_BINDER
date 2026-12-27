@@ -2,7 +2,7 @@ use crate::auth::AuthUser;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::user::{Credentials, SessionUser, User};
+use crate::models::user::{Credentials, Registration, SessionUser, User};
 use crate::password::{hash_password, verify_password};
 use crate::session;
 use crate::state::AppState;
@@ -19,26 +19,41 @@ static DUMMY_HASH: LazyLock<String> =
 const PASSWORD_MIN_LENGTH: usize = 12;
 const PASSWORD_MAX_LENGTH: usize = 128;
 const EMAIL_MAX_LENGTH: usize = 254;
+const USERNAME_MAX_LENGTH: usize = 30;
 
-fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
+fn validate_registration(registration: &Registration) -> Result<(), AppError> {
     let valid_email = matches!(
-        credentials.email.trim().split_once('@'),
+        registration.email.trim().split_once('@'),
         Some((name, domain)) if !name.is_empty() && !domain.is_empty()
     );
 
     if !valid_email {
         return Err(AppError::Validation(
-            "L’identifiant doit être une adresse email".to_string(),
+            "L’adresse e-mail n’est pas valide".to_string(),
         ));
     }
 
-    if credentials.email.trim().chars().count() > EMAIL_MAX_LENGTH {
+    if registration.email.trim().chars().count() > EMAIL_MAX_LENGTH {
         return Err(AppError::Validation(format!(
-            "L'identifiant ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères"
+            "L’adresse e-mail ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères"
         )));
     }
 
-    let length = credentials.password.chars().count();
+    let username_length = registration.username.trim().chars().count();
+
+    if username_length == 0 {
+        return Err(AppError::Validation(
+            "L’identifiant est obligatoire".to_string(),
+        ));
+    }
+
+    if username_length > USERNAME_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "L’identifiant ne doit pas dépasser {USERNAME_MAX_LENGTH} caractères"
+        )));
+    }
+
+    let length = registration.password.chars().count();
 
     if !(PASSWORD_MIN_LENGTH..=PASSWORD_MAX_LENGTH).contains(&length) {
         return Err(AppError::Validation(format!(
@@ -51,10 +66,16 @@ fn validate_credentials(credentials: &Credentials) -> Result<(), AppError> {
 
 pub async fn register(
     State(state): State<AppState>,
-    AppJson(credentials): AppJson<Credentials>,
+    AppJson(registration): AppJson<Registration>,
 ) -> Result<StatusCode, AppError> {
-    validate_credentials(&credentials)?;
-    create_user(&state.pool, &credentials.email, &credentials.password).await?;
+    validate_registration(&registration)?;
+    create_user(
+        &state.pool,
+        &registration.email,
+        &registration.username,
+        &registration.password,
+    )
+    .await?;
 
     Ok(StatusCode::CREATED)
 }
@@ -94,10 +115,12 @@ pub async fn login(
     .execute(&state.pool)
     .await?;
 
-    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = $1")
-        .bind(user_id)
-        .fetch_one(&state.pool)
-        .await?;
+    let user = sqlx::query_as::<_, User>(
+        "SELECT id, email, username, created_at FROM users WHERE id = $1",
+    )
+    .bind(user_id)
+    .fetch_one(&state.pool)
+    .await?;
 
     Ok((
         AppendHeaders([(SET_COOKIE, session::cookie(&token))]),
@@ -115,10 +138,12 @@ pub async fn me(
 ) -> Result<Json<SessionUser>, AppError> {
     let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
 
-    let user = sqlx::query_as::<_, User>("SELECT id, email, created_at FROM users WHERE id = $1")
-        .bind(auth_user.user_id)
-        .fetch_one(&state.pool)
-        .await?;
+    let user = sqlx::query_as::<_, User>(
+        "SELECT id, email, username, created_at FROM users WHERE id = $1",
+    )
+    .bind(auth_user.user_id)
+    .fetch_one(&state.pool)
+    .await?;
 
     Ok(Json(SessionUser {
         user,

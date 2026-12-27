@@ -15,7 +15,7 @@ jest.mock("@/components/LoginScreen", () => {
 
 const mockUseAuth = jest.mocked(useAuth);
 const retry = jest.fn();
-const user = { id: 1, email: "john@example.com", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
 
 function renderGate(state: ReturnType<typeof useAuth>["state"]) {
   mockUseAuth.mockReturnValue({

@@ -2,11 +2,13 @@ import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import Index from "@/app/index";
 import { NetworkError } from "@/api/errors";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_DELAY, LOADER_MIN_DURATION } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
 import { describeError } from "@/utils/errors";
 
+jest.mock("@/contexts/AuthContext");
 jest.mock("@/hooks/useCategories");
 jest.mock("expo-router", () => {
   const navigation = { addListener: () => () => {} };
@@ -53,8 +55,41 @@ function waitFor(duration: number) {
 }
 
 describe("[integration] Index screen + useCategories", () => {
+  beforeEach(() => {
+    jest.mocked(useAuth).mockReturnValue({
+      state: {
+        status: "authenticated",
+        user: {
+          id: 1,
+          email: "john@example.com",
+          username: "John",
+          created_at: "2026-10-01T00:00:00Z",
+        },
+      },
+      signIn: jest.fn(),
+      signUp: jest.fn(),
+      signOut: jest.fn(),
+      retry: jest.fn(),
+    });
+  });
+
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  test("greets the logged-in user", async () => {
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    expect(screen.getByText("John !")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Avatar de John")).toBeOnTheScreen();
   });
 
   test("shows the skeleton and the loading pill while the month is loading", async () => {

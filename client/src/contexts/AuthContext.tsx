@@ -3,7 +3,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 import { getMe, login, logout, register } from "@/api/auth";
 import { ApiError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
-import type { Credentials, User } from "@/types/user";
+import type { Credentials, Registration, User } from "@/types/user";
 import { AppError, describeError } from "@/utils/errors";
 
 type AuthState =
@@ -15,7 +15,7 @@ type AuthState =
 type Auth = {
   state: AuthState;
   signIn: (credentials: Credentials) => Promise<void>;
-  signUp: (credentials: Credentials) => Promise<void>;
+  signUp: (registration: Registration) => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
 };
@@ -68,9 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = useCallback(
-    async (credentials: Credentials) => {
-      await register(credentials);
-      await signIn(credentials);
+    async (registration: Registration) => {
+      await register(registration);
+      await signIn({ email: registration.email, password: registration.password });
     },
     [signIn],
   );
