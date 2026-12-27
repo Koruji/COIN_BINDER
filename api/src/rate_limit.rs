@@ -26,12 +26,8 @@ pub struct RateLimiter {
 
 impl RateLimiter {
     pub fn attempt(&self, rules: &[Rule], now: Instant) -> Result<(), Duration> {
+        self.remove_expired(now);
         let mut expirations = self.expirations.lock().unwrap();
-
-        expirations.retain(|_, attempts| {
-            attempts.retain(|expiration| *expiration > now);
-            !attempts.is_empty()
-        });
 
         let wait = rules
             .iter()
@@ -54,6 +50,13 @@ impl RateLimiter {
         }
 
         Ok(())
+    }
+
+    pub fn remove_expired(&self, now: Instant) {
+        self.expirations.lock().unwrap().retain(|_, attempts| {
+            attempts.retain(|expiration| *expiration > now);
+            !attempts.is_empty()
+        });
     }
 
     pub fn cancel(&self, rules: &[Rule]) {
@@ -135,7 +138,10 @@ mod tests {
         let now = Instant::now();
 
         limiter.attempt(&[rule("john", 1)], now).unwrap();
-        limiter.attempt(&[rule("jane", 1)], now + WINDOW).unwrap();
+        limiter
+            .attempt(&[rule("jane", 1)], now + Duration::from_secs(1))
+            .unwrap();
+        limiter.remove_expired(now + WINDOW);
 
         assert_eq!(limiter.expirations.lock().unwrap().len(), 1);
     }
