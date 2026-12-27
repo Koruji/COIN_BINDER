@@ -48,3 +48,26 @@ test("refuses a wrong password", async ({ page }) => {
   await expect(page.getByText("Adresse e-mail ou mot de passe incorrect")).toBeVisible();
   await expect(page.getByRole("button", { name: "Gérer les catégories" })).toHaveCount(0);
 });
+
+test("blocks an account after 5 wrong passwords, even with the right one", async ({
+  page,
+  browser,
+}) => {
+  const email = `${unique("limit")}@example.com`;
+  await signUp(page, email, PASSWORD);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/");
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = visitor.waitForResponse("**/login");
+    await logIn(visitor, email, "wrong-password");
+    expect((await response).status()).toBe(401);
+  }
+  await logIn(visitor, email, PASSWORD);
+
+  await expect(
+    visitor.getByText("Trop de tentatives. Réessaie dans 15 minutes."),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Gérer les catégories" })).toBeVisible();
+});

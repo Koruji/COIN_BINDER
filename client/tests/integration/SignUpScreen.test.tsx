@@ -107,8 +107,11 @@ describe("SignUpScreen", () => {
     expect(signUp).not.toHaveBeenCalled();
   });
 
-  test("shows the API message when the account already exists", async () => {
-    signUp.mockRejectedValue(new ApiError(409, "Un compte existe déjà avec cette adresse e-mail"));
+  test.each([
+    [409, "Un compte existe déjà avec cette adresse e-mail"],
+    [429, "Trop de tentatives. Réessaie dans 60 minutes."],
+  ])("shows the API message of a %i", async (status, message) => {
+    signUp.mockRejectedValue(new ApiError(status, message));
     const user = await openSignUp();
     await user.type(screen.getByLabelText("Adresse e-mail"), "john@example.com");
     await user.type(screen.getByLabelText("Identifiant"), "John");
@@ -118,7 +121,7 @@ describe("SignUpScreen", () => {
 
     await user.press(screen.getByRole("button", { name: "Créer mon compte" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/existe déjà/);
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
   test("goes back to the login screen", async () => {
