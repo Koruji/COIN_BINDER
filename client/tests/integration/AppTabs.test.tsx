@@ -2,6 +2,7 @@ import { userEvent } from "@testing-library/react-native";
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { useState } from "react";
 import { Pressable, Text } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import History from "@/app/history";
 import Household from "@/app/household";
@@ -28,9 +29,13 @@ function Menu() {
   );
 }
 
-function renderTabs({ hasHousehold }: { hasHousehold?: boolean } = {}) {
+function renderTabs({ hasHousehold, bottom = 0 }: { hasHousehold?: boolean; bottom?: number } = {}) {
   return renderRouter({
-    _layout: () => <AppTabs hasHousehold={hasHousehold} />,
+    _layout: () => (
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom, left: 0 }}>
+        <AppTabs hasHousehold={hasHousehold} />
+      </SafeAreaInsetsContext.Provider>
+    ),
     index: Menu,
     history: History,
     household: Household,
@@ -48,6 +53,10 @@ function tabNames() {
 
 function tabShape(name: string) {
   return tab(name).children[0];
+}
+
+function strip() {
+  return screen.getByTestId("nav-strip");
 }
 
 beforeEach(() => {
@@ -108,6 +117,18 @@ describe("AppTabs", () => {
 
     expect(tabShape("Menu")).toHaveStyle({ height: 54, backgroundColor: colors.text });
     expect(tabShape("Historique")).toHaveStyle({ height: 44, backgroundColor: colors.tab });
+  });
+
+  test.each([
+    [0, 24],
+    [16, 24],
+    [34, 34],
+    [48, 48],
+    [390, 24],
+  ])("fits the strip to a safe area of %i", async (bottom, height) => {
+    await renderTabs({ bottom });
+
+    expect(strip()).toHaveStyle({ height });
   });
 
   test("widens the selected tab in the side bar", async () => {
