@@ -76,12 +76,14 @@ describe("[integration] Index screen + useCategories", () => {
           email: "john@example.com",
           username: "John",
           created_at: "2026-10-01T00:00:00Z",
+          password_changed_at: null,
         },
       },
       signIn: jest.fn(),
       signUp: jest.fn(),
       signOut: jest.fn(),
       rename: jest.fn(),
+      changePassword: jest.fn(),
       retry: jest.fn(),
     });
   });

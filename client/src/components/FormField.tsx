@@ -10,6 +10,7 @@ type FormFieldProps = Omit<TextInputProps, "secureTextEntry" | "placeholder"> & 
   label: string;
   secret?: boolean;
   titled?: boolean;
+  invalid?: boolean;
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
@@ -24,6 +25,9 @@ function createStyles(scale: number, colors: Palette) {
       borderWidth: 1,
       borderColor: colors.muted,
       borderRadius: s(radii.small),
+    },
+    invalid: {
+      borderColor: colors.danger,
     },
     input: {
       flex: 1,
@@ -51,14 +55,20 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function FormField({ label, secret = false, titled = false, ...inputProps }: FormFieldProps) {
+export function FormField({
+  label,
+  secret = false,
+  titled = false,
+  invalid = false,
+  ...inputProps
+}: FormFieldProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [revealed, setRevealed] = useState(false);
 
   const field = (
-    <View style={styles.field}>
+    <View style={[styles.field, invalid && styles.invalid]}>
       <TextInput
         {...inputProps}
         accessibilityLabel={label}

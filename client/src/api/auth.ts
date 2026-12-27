@@ -1,5 +1,5 @@
 import { request, setCsrfToken } from "@/api/request";
-import type { Credentials, Registration, SessionUser, User } from "@/types/user";
+import type { Credentials, PasswordChange, Registration, SessionUser, User } from "@/types/user";
 
 async function openSession(response: Promise<SessionUser>): Promise<User> {
   const { csrf_token, ...user } = await response;
@@ -14,6 +14,10 @@ export function getMe(): Promise<User> {
 
 export function updateUsername(username: string): Promise<User> {
   return request<User>("PUT", "/me", { username });
+}
+
+export function updatePassword(change: PasswordChange): Promise<User> {
+  return request<User>("PUT", "/me/password", change);
 }
 
 export function register(registration: Registration): Promise<void> {

@@ -15,7 +15,7 @@ jest.mock("react-native-safe-area-context", () =>
 
 const signOut = jest.fn();
 const rename = jest.fn();
-const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z", password_changed_at: null };
 
 beforeEach(() => {
   signOut.mockReset();
@@ -26,6 +26,7 @@ beforeEach(() => {
     signUp: jest.fn(),
     signOut,
     rename,
+    changePassword: jest.fn(),
     retry: jest.fn(),
   });
 });

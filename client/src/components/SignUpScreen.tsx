@@ -12,13 +12,13 @@ import { fonts, Palette, useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { scaled, useScale } from "@/hooks/useScale";
 import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
+import { isLongEnough, PASSWORD_MIN_LENGTH } from "@/utils/password";
 import { validateUsername } from "@/utils/username";
 
 type SignUpScreenProps = {
   onLogIn: () => void;
 };
 
-const PASSWORD_MIN_LENGTH = 12;
 const TYPING_PAUSE = 600;
 const NOTICE = `${OWNER} utilise ces données pour faire marcher ton compte et le protéger. Tu peux demander à les consulter, les corriger ou les supprimer.`;
 
@@ -209,8 +209,4 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
       <AuthSwitch question="Déjà un compte ?" actionLabel="Se connecter" onAction={onLogIn} />
     </AuthLayout>
   );
-}
-
-function isLongEnough(password: string) {
-  return Array.from(password).length >= PASSWORD_MIN_LENGTH;
 }
