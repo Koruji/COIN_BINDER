@@ -1,5 +1,5 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { BackHandler, Text } from "react-native";
+import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { Text } from "react-native";
 
 import { BinderDialog } from "@/components/BinderDialog";
 
@@ -38,13 +38,10 @@ describe("[integration] BinderDialog", () => {
 
   test("calls onClose on the hardware back button", async () => {
     const onClose = jest.fn();
-    const spy = jest.spyOn(BackHandler, "addEventListener");
     await render(<BinderDialog visible onClose={onClose} title="CIVIC" />);
 
-    const [, handler] = spy.mock.calls[0];
-    expect((handler as () => boolean)()).toBe(true);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await fireEvent(screen.getByText("CIVIC"), "requestClose");
 
-    spy.mockRestore();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
