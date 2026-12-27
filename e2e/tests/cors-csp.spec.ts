@@ -117,10 +117,10 @@ test("uses the app without any csp violation", async ({ page }) => {
   await openExpenses(page, category);
   await addExpense(page, "Pain", "2");
   await closeDialog(page);
-  for (const path of ["/history", "/settings"]) {
-    await page.goto(path);
-    await expect(page.getByText("Page en maintenance")).toBeVisible();
-  }
+  await page.goto("/history");
+  await expect(page.getByText("Page en maintenance")).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByText("Fiche perso")).toBeVisible();
 
   expect(violations).toEqual([]);
 });
