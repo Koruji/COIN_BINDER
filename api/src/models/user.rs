@@ -13,6 +13,11 @@ pub struct Registration {
     pub password: String,
 }
 
+#[derive(serde::Deserialize)]
+pub struct ProfileUpdate {
+    pub username: String,
+}
+
 #[derive(serde::Serialize, sqlx::FromRow)]
 pub struct User {
     pub id: i64,

@@ -120,6 +120,60 @@ async fn returns_the_profile_without_the_password_hash(pool: Db) {
     assert_eq!(profile["csrf_token"], session::csrf_token(token));
 }
 
+async fn rename(state: &AppState, headers: &HeaderMap, username: &str) -> Result<User, AppError> {
+    let mut headers = headers.clone();
+    let token = session::token_from_headers(&headers).unwrap().to_string();
+    headers.insert(
+        crate::csrf::HEADER_NAME,
+        session::csrf_token(&token).parse().unwrap(),
+    );
+    let user = authenticate(state, &headers).await.unwrap();
+    let update = ProfileUpdate {
+        username: username.to_string(),
+    };
+
+    update_me(State(state.clone()), user, AppJson(update))
+        .await
+        .map(|Json(user)| user)
+}
+
+#[sqlx::test]
+async fn renames_only_the_logged_in_user(pool: Db) {
+    let state = state(pool).await;
+    create_user(&state.pool, "bob@example.com", "Bob", "bob-password")
+        .await
+        .unwrap();
+    let headers = logged_in(&state).await;
+
+    let user = rename(&state, &headers, " Koruji ").await.unwrap();
+
+    assert_eq!(user.username, "Koruji");
+    assert_eq!(user.email, "john@example.com");
+    let usernames: Vec<String> = sqlx::query_scalar("SELECT username FROM users ORDER BY id")
+        .fetch_all(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(usernames, ["Koruji", "Bob"]);
+}
+
+#[sqlx::test]
+async fn keeps_the_username_when_the_new_one_is_invalid(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+
+    for username in ["", "  ", &"é".repeat(31)] {
+        let result = rename(&state, &headers, username).await;
+
+        assert!(matches!(result, Err(AppError::Validation(_))));
+    }
+
+    let username: String = sqlx::query_scalar("SELECT username FROM users")
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(username, "John");
+}
+
 #[sqlx::test]
 async fn logout_deletes_the_session_and_the_cookie(pool: Db) {
     let state = state(pool).await;

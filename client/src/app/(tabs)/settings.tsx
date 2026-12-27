@@ -1,19 +1,76 @@
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import Constants from "expo-constants";
+import { useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BinderCard } from "@/components/BinderCard";
+import { BinderDialog } from "@/components/BinderDialog";
+import { EditUsernameForm } from "@/components/EditUsernameForm";
 import { Message } from "@/components/Message";
-import { PlaceholderScreen } from "@/components/PlaceholderScreen";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { PrivacyLink } from "@/components/PrivacyLink";
-import { useColors } from "@/constants/theme";
+import { SettingsLink } from "@/components/SettingsLink";
+import { SettingsRow } from "@/components/SettingsRow";
+import { CONTACT } from "@/constants/owner";
+import { fonts, Palette, useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { scaled, useScale } from "@/hooks/useScale";
 import { actionErrorMessage, AppError, describeError } from "@/utils/errors";
 
+function createStyles(scale: number, colors: Palette) {
+  const s = (value: number) => scaled(value, scale);
+
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      flexGrow: 1,
+      alignItems: "center",
+      paddingBottom: 24,
+    },
+    column: {
+      flexGrow: 1,
+      width: "100%",
+      maxWidth: 560,
+      gap: s(24),
+    },
+    title: {
+      color: colors.text,
+      fontFamily: fonts.titleRegular,
+      fontSize: s(17),
+      lineHeight: s(24),
+    },
+    name: {
+      fontFamily: fonts.title,
+    },
+    logout: {
+      gap: s(8),
+    },
+    footer: {
+      marginTop: "auto",
+      color: colors.secondaryText,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(11),
+      lineHeight: s(17),
+      textAlign: "center",
+    },
+  });
+}
+
 export default function Settings() {
-  const { signOut } = useAuth();
+  const { state, signOut } = useAuth();
+  const scale = useScale();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
+  const [renaming, setRenaming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+
+  if (state.status !== "authenticated") return null;
+
+  const { username, email } = state.user;
 
   async function logOut() {
     setSubmitting(true);
@@ -27,34 +84,74 @@ export default function Settings() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <PlaceholderScreen />
-      <View style={styles.actions}>
-        <PrivacyLink />
-        {error ? (
-          <Message
-            text={actionErrorMessage(
-              error,
-              "Déconnexion impossible.",
-              "Déconnexion non confirmée.",
-            )}
-          />
-        ) : null}
-        <PrimaryButton label="Se déconnecter" onPress={logOut} disabled={submitting} />
-      </View>
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + scaled(18, scale),
+            paddingLeft: insets.left + 14,
+            paddingRight: insets.right + 14,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.column}>
+          <Text style={styles.title} accessibilityRole="header">
+            Besoin de modifier tes données personnelles,{" "}
+            <Text style={styles.name}>{username} ?</Text>
+          </Text>
+
+          <BinderCard title="Fiche perso" color={colors.text}>
+            <SettingsRow
+              label="Identifiant"
+              value={username}
+              actionLabel="Modifier l’identifiant"
+              onAction={() => setRenaming(true)}
+            />
+            <SettingsRow label="Adresse e-mail" value={email} />
+          </BinderCard>
+
+          <BinderCard title="Mes données" color={colors.coin}>
+            <SettingsLink
+              title="Comment mes données sont utilisées ?"
+              description="Confidentialité et mentions légales"
+              href="/privacy"
+            />
+            <SettingsLink
+              title="Exercer un droit ou poser une question"
+              description={`${CONTACT}, réponse sous un mois`}
+              href={`mailto:${CONTACT}`}
+            />
+          </BinderCard>
+
+          <View style={styles.logout}>
+            {error ? (
+              <Message
+                text={actionErrorMessage(
+                  error,
+                  "Déconnexion impossible.",
+                  "Déconnexion non confirmée.",
+                )}
+              />
+            ) : null}
+            <PrimaryButton label="Se déconnecter" onPress={logOut} disabled={submitting} />
+          </View>
+
+          <Text style={styles.footer}>
+            © 2026 - COIN BINDER{"\n"}v{Constants.expoConfig?.version}
+          </Text>
+        </View>
+      </ScrollView>
+
+      <BinderDialog
+        visible={renaming}
+        onClose={() => setRenaming(false)}
+        title="Modifier l’identifiant"
+        color={colors.text}
+      >
+        <EditUsernameForm username={username} onSaved={() => setRenaming(false)} />
+      </BinderDialog>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  actions: {
-    width: "100%",
-    maxWidth: 420,
-    alignSelf: "center",
-    gap: 8,
-    padding: 24,
-  },
-});

@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
-import { getMe, login, logout, register } from "@/api/auth";
+import { getMe, login, logout, register, updateUsername } from "@/api/auth";
 import { ApiError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
 import type { Credentials, Registration, User } from "@/types/user";
@@ -17,6 +17,7 @@ type Auth = {
   signIn: (credentials: Credentials) => Promise<void>;
   signUp: (registration: Registration) => Promise<void>;
   signOut: () => Promise<void>;
+  rename: (username: string) => Promise<void>;
   retry: () => void;
 };
 
@@ -80,13 +81,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "anonymous" });
   }, []);
 
+  const rename = useCallback(async (username: string) => {
+    const user = await updateUsername(username);
+    setState((current) =>
+      current.status === "authenticated" ? { status: "authenticated", user } : current,
+    );
+  }, []);
+
   const retry = useCallback(() => {
     setState({ status: "loading" });
     setAttempt((count) => count + 1);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ state, signIn, signUp, signOut, retry }}>
+    <AuthContext.Provider value={{ state, signIn, signUp, signOut, rename, retry }}>
       {children}
     </AuthContext.Provider>
   );

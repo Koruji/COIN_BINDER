@@ -1,4 +1,4 @@
-import { getMe, login, logout } from "@/api/auth";
+import { getMe, login, logout, updateUsername } from "@/api/auth";
 import { request, setCsrfToken } from "@/api/request";
 
 const mockFetch = jest.fn();
@@ -54,6 +54,18 @@ describe("csrf token", () => {
     await request("GET", "/categories");
 
     expect(sentHeaders()).toEqual({});
+  });
+
+  it("sends the new username with the token", async () => {
+    setCsrfToken("abc");
+    respond(user);
+
+    await expect(updateUsername("John")).resolves.toEqual(user);
+
+    const [url, options] = mockFetch.mock.lastCall ?? [];
+    expect(url).toBe("http://api.test/me");
+    expect(options).toMatchObject({ method: "PUT", body: JSON.stringify({ username: "John" }) });
+    expect(sentHeaders()).toMatchObject({ "X-CSRF-Token": "abc" });
   });
 
   it("sends the token on logout then forgets it", async () => {
