@@ -111,23 +111,38 @@ async fn returns_the_profile_without_the_password_hash(pool: Db) {
     let fields: Vec<&String> = profile.as_object().unwrap().keys().collect();
     assert_eq!(
         fields,
-        ["created_at", "csrf_token", "email", "id", "username"]
+        [
+            "created_at",
+            "csrf_token",
+            "email",
+            "id",
+            "password_changed_at",
+            "username"
+        ]
     );
     assert_eq!(profile["email"], "john@example.com");
     assert_eq!(profile["username"], "John");
+    assert!(profile["password_changed_at"].is_null());
 
     let token = session::token_from_headers(&headers).unwrap();
     assert_eq!(profile["csrf_token"], session::csrf_token(token));
 }
 
-async fn rename(state: &AppState, headers: &HeaderMap, username: &str) -> Result<User, AppError> {
+fn with_csrf_token(headers: &HeaderMap) -> HeaderMap {
     let mut headers = headers.clone();
     let token = session::token_from_headers(&headers).unwrap().to_string();
     headers.insert(
         crate::csrf::HEADER_NAME,
         session::csrf_token(&token).parse().unwrap(),
     );
-    let user = authenticate(state, &headers).await.unwrap();
+
+    headers
+}
+
+async fn rename(state: &AppState, headers: &HeaderMap, username: &str) -> Result<User, AppError> {
+    let user = authenticate(state, &with_csrf_token(headers))
+        .await
+        .unwrap();
     let update = ProfileUpdate {
         username: username.to_string(),
     };
@@ -172,6 +187,148 @@ async fn keeps_the_username_when_the_new_one_is_invalid(pool: Db) {
         .await
         .unwrap();
     assert_eq!(username, "John");
+}
+
+async fn change(
+    state: &AppState,
+    headers: &HeaderMap,
+    current_password: &str,
+    new_password: &str,
+    logout_others: bool,
+) -> Result<User, AppError> {
+    let headers = with_csrf_token(headers);
+    let user = authenticate(state, &headers).await.unwrap();
+    let change = PasswordChange {
+        current_password: current_password.to_string(),
+        new_password: new_password.to_string(),
+        logout_others,
+    };
+
+    change_password(State(state.clone()), user, headers, AppJson(change))
+        .await
+        .map(|Json(user)| user)
+}
+
+#[sqlx::test]
+async fn changes_the_password_of_the_logged_in_user_only(pool: Db) {
+    let state = state(pool).await;
+    create_user(&state.pool, "bob@example.com", "Bob", "im-a-password")
+        .await
+        .unwrap();
+    let headers = logged_in(&state).await;
+
+    let user = change(&state, &headers, "im-a-password", "a-new-password", true)
+        .await
+        .unwrap();
+
+    assert!(user.password_changed_at.is_some());
+    for (email, password, status) in [
+        ("john@example.com", "im-a-password", 401),
+        ("john@example.com", "a-new-password", 200),
+        ("bob@example.com", "im-a-password", 200),
+    ] {
+        assert_eq!(attempt(&state, email, password).await.status(), status);
+    }
+}
+
+#[sqlx::test]
+async fn closes_the_other_sessions_only_when_asked(pool: Db) {
+    let state = state(pool).await;
+    create_user(&state.pool, "bob@example.com", "Bob", "bob-password")
+        .await
+        .unwrap();
+    attempt(&state, "bob@example.com", "bob-password").await;
+    let current = logged_in(&state).await;
+    let other = logged_in(&state).await;
+
+    change(&state, &current, "im-a-password", "a-new-password", false)
+        .await
+        .unwrap();
+    assert!(authenticate(&state, &other).await.is_ok());
+
+    change(&state, &current, "a-new-password", "another-password", true)
+        .await
+        .unwrap();
+    assert!(authenticate(&state, &current).await.is_ok());
+    assert!(matches!(
+        authenticate(&state, &other).await,
+        Err(AppError::Unauthorized)
+    ));
+    let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM session")
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(sessions, 2);
+}
+
+#[sqlx::test]
+async fn keeps_the_password_and_the_sessions_when_the_change_is_refused(pool: Db) {
+    let state = state(pool).await;
+    let current = logged_in(&state).await;
+    let other = logged_in(&state).await;
+    let too_long = "a".repeat(129);
+
+    for (current_password, new_password, message) in [
+        (
+            "wrong",
+            "a-new-password",
+            "Le mot de passe actuel est incorrect",
+        ),
+        (
+            "im-a-password",
+            "too-short",
+            "Le mot de passe doit faire entre 12 et 128 caractères",
+        ),
+        (
+            "im-a-password",
+            &too_long,
+            "Le mot de passe doit faire entre 12 et 128 caractères",
+        ),
+        (
+            "im-a-password",
+            "im-a-password",
+            "Le nouveau mot de passe doit être différent de l’actuel",
+        ),
+    ] {
+        let result = change(&state, &current, current_password, new_password, true).await;
+
+        assert!(matches!(result, Err(AppError::Validation(text)) if text == message));
+    }
+
+    assert!(authenticate(&state, &current).await.is_ok());
+    assert!(authenticate(&state, &other).await.is_ok());
+    let changed: bool = sqlx::query_scalar("SELECT password_changed_at IS NOT NULL FROM users")
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert!(!changed);
+    let response = attempt(&state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 200);
+}
+
+#[sqlx::test]
+async fn blocks_the_password_changes_after_5_wrong_passwords(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+
+    for _ in 0..4 {
+        let result = change(&state, &headers, "wrong", "a-new-password", true).await;
+        assert!(matches!(result, Err(AppError::Validation(_))));
+    }
+    change(&state, &headers, "im-a-password", "a-new-password", true)
+        .await
+        .unwrap();
+
+    for _ in 0..5 {
+        let result = change(&state, &headers, "wrong", "another-password", true).await;
+        assert!(matches!(result, Err(AppError::Validation(_))));
+    }
+    let result = change(&state, &headers, "a-new-password", "another-password", true).await;
+    assert!(matches!(result, Err(AppError::TooManyRequests(_))));
+
+    assert!(authenticate(&state, &headers).await.is_ok());
+    let response = attempt(&state, "john@example.com", "a-new-password").await;
+    assert_eq!(response.status(), 200);
 }
 
 #[sqlx::test]

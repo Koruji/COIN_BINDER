@@ -3,9 +3,11 @@ use crate::client_ip::ClientIp;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::user::{Credentials, ProfileUpdate, Registration, SessionUser, User};
+use crate::models::user::{
+    Credentials, PasswordChange, ProfileUpdate, Registration, SessionUser, User,
+};
 use crate::password::{hash_password, verify_password};
-use crate::rate_limit::{Key, LOGIN_WINDOW, REGISTER_WINDOW, Rule};
+use crate::rate_limit::{Key, LOGIN_WINDOW, PASSWORD_WINDOW, REGISTER_WINDOW, Rule};
 use crate::session;
 use crate::state::AppState;
 use axum::Json;
@@ -62,7 +64,11 @@ fn validate_registration(registration: &Registration) -> Result<(), AppError> {
 
     validate_username(&registration.username)?;
 
-    let length = registration.password.chars().count();
+    validate_password(&registration.password)
+}
+
+fn validate_password(password: &str) -> Result<(), AppError> {
+    let length = password.chars().count();
 
     if !(PASSWORD_MIN_LENGTH..=PASSWORD_MAX_LENGTH).contains(&length) {
         return Err(AppError::Validation(format!(
@@ -168,7 +174,7 @@ pub async fn login(
     .await?;
 
     let user = sqlx::query_as::<_, User>(
-        "SELECT id, email, username, created_at FROM users WHERE id = $1",
+        "SELECT id, email, username, created_at, password_changed_at FROM users WHERE id = $1",
     )
     .bind(user_id)
     .fetch_one(&state.pool)
@@ -191,7 +197,7 @@ pub async fn me(
     let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
 
     let user = sqlx::query_as::<_, User>(
-        "SELECT id, email, username, created_at FROM users WHERE id = $1",
+        "SELECT id, email, username, created_at, password_changed_at FROM users WHERE id = $1",
     )
     .bind(auth_user.user_id)
     .fetch_one(&state.pool)
@@ -212,12 +218,78 @@ pub async fn update_me(
 
     let user = sqlx::query_as::<_, User>(
         "UPDATE users SET username = $1 WHERE id = $2
-            RETURNING id, email, username, created_at",
+            RETURNING id, email, username, created_at, password_changed_at",
     )
     .bind(update.username.trim())
     .bind(auth_user.user_id)
     .fetch_one(&state.pool)
     .await?;
+
+    Ok(Json(user))
+}
+
+pub async fn change_password(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    headers: HeaderMap,
+    AppJson(change): AppJson<PasswordChange>,
+) -> Result<Json<User>, AppError> {
+    let token = session::token_from_headers(&headers).ok_or(AppError::Unauthorized)?;
+    validate_password(&change.new_password)?;
+
+    let rules = [Rule {
+        key: Key::PasswordUser(auth_user.user_id),
+        limit: state.config.login_limit_per_email,
+        window: PASSWORD_WINDOW,
+    }];
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
+
+    let hash = sqlx::query_scalar::<_, String>("SELECT password_hash FROM users WHERE id = $1")
+        .bind(auth_user.user_id)
+        .fetch_one(&state.pool)
+        .await
+        .inspect_err(|_| state.limiter.cancel(&rules))?;
+
+    if !verify_password(&change.current_password, &hash) {
+        return Err(AppError::Validation(
+            "Le mot de passe actuel est incorrect".to_string(),
+        ));
+    }
+
+    state.limiter.reset(&rules[0].key);
+
+    if change.new_password == change.current_password {
+        return Err(AppError::Validation(
+            "Le nouveau mot de passe doit être différent de l’actuel".to_string(),
+        ));
+    }
+
+    let new_hash = hash_password(&change.new_password).expect("Can't hash the password");
+    let mut transaction = state.pool.begin().await?;
+
+    let user = sqlx::query_as::<_, User>(
+        "UPDATE users
+            SET password_hash = $1, password_changed_at = date_trunc('second', now())
+            WHERE id = $2
+            RETURNING id, email, username, created_at, password_changed_at",
+    )
+    .bind(new_hash)
+    .bind(auth_user.user_id)
+    .fetch_one(&mut *transaction)
+    .await?;
+
+    if change.logout_others {
+        sqlx::query("DELETE FROM session WHERE user_id = $1 AND token_hash <> $2")
+            .bind(auth_user.user_id)
+            .bind(session::hash_token(token))
+            .execute(&mut *transaction)
+            .await?;
+    }
+
+    transaction.commit().await?;
 
     Ok(Json(user))
 }
