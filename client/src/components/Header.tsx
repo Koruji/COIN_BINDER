@@ -7,6 +7,7 @@ import { BinderCard } from "@/components/BinderCard";
 import { SkeletonBar } from "@/components/SkeletonBar";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
+import { useWideScreen, WIDE_CONTENT_WIDTH } from "@/hooks/useWideScreen";
 
 type HeaderProps = {
   userName: string;
@@ -26,6 +27,9 @@ function createStyles(scale: number, colors: Palette) {
       width: "100%",
       maxWidth: 560,
       gap: s(24),
+    },
+    wide: {
+      maxWidth: WIDE_CONTENT_WIDTH,
     },
     top: {
       position: "absolute",
@@ -85,10 +89,11 @@ export function Header({
 }: HeaderProps) {
   const scale = useScale();
   const colors = useColors();
+  const wide = useWideScreen();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, wide && styles.wide]}>
       <View>
         <View style={styles.top} pointerEvents="none">
           <Text style={styles.greeting} numberOfLines={1}>
@@ -101,7 +106,7 @@ export function Header({
             accessibilityLabel={`Avatar de ${userName}`}
           />
         </View>
-        <BinderCard title="Résumé du mois" color={colors.text} style={styles.card}>
+        <BinderCard title="Résumé du mois" color={colors.text} style={[styles.card, wide && styles.wide]}>
           <View style={styles.summary}>
             <View style={styles.detailRow}>
               <Text style={[styles.detail, { color: colors.mandatory }]}>

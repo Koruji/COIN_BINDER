@@ -2,8 +2,8 @@ import { useWindowDimensions } from "react-native";
 import { clamp } from "@/utils/amount";
 
 const BASE_WIDTH = 390;
-const WIDE_MIN_WIDTH = 600;
-const DESKTOP_MIN_WIDTH = 1024;
+export const WIDE_MIN_WIDTH = 600;
+export const DESKTOP_MIN_WIDTH = 1024;
 
 export function scaleFor(width: number) {
   if (width >= DESKTOP_MIN_WIDTH) return 1.4;

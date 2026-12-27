@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
+import { CardColumns } from "@/components/CardColumns";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { DataUnavailable } from "@/components/DataUnavailable";
 import { ErrorPill } from "@/components/ErrorPill";
@@ -109,15 +110,21 @@ export default function Index() {
               <DataUnavailable error={error} onRetry={reload} />
             ) : shownMonth ? (
               <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
-                <MandatoryCard
-                  expenses={mandatoryCategory?.expenses ?? []}
-                  total={mandatoryCategory?.amount ?? 0}
-                />
-                <CategoriesCard
-                  categories={otherCategories}
-                  total={shownMonth.summary.categories_expenses}
-                  onManageExpenses={(category) => setDialogCategoryId(category.id)}
-                  onManageCategories={() => setManageCategoriesOpen(true)}
+                <CardColumns
+                  left={
+                    <MandatoryCard
+                      expenses={mandatoryCategory?.expenses ?? []}
+                      total={mandatoryCategory?.amount ?? 0}
+                    />
+                  }
+                  right={
+                    <CategoriesCard
+                      categories={otherCategories}
+                      total={shownMonth.summary.categories_expenses}
+                      onManageExpenses={(category) => setDialogCategoryId(category.id)}
+                      onManageCategories={() => setManageCategoriesOpen(true)}
+                    />
+                  }
                 />
               </View>
             ) : null}
@@ -177,7 +184,6 @@ const styles = StyleSheet.create({
   cards: {
     alignSelf: "stretch",
     alignItems: "center",
-    gap: 24,
   },
   body: {
     flex: 1,

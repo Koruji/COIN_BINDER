@@ -89,6 +89,7 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
     },
     amount: {
       flex: 3,
+      minWidth: s(60),
       textAlign: "right",
       color: colors.text,
       fontFamily: fonts.monoRegular,
