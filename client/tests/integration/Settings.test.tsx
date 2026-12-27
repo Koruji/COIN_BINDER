@@ -1,6 +1,6 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 
-import Settings from "@/app/settings";
+import Settings from "@/app/(tabs)/settings";
 import { NetworkError } from "@/api/errors";
 import { useAuth } from "@/contexts/AuthContext";
 

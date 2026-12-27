@@ -1,6 +1,6 @@
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 
-import Index from "@/app/index";
+import Index from "@/app/(tabs)/index";
 import { NetworkError } from "@/api/errors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";

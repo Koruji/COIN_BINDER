@@ -1,9 +1,9 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 
-import History from "@/app/history";
-import Index from "@/app/index";
-import Settings from "@/app/settings";
+import History from "@/app/(tabs)/history";
+import Index from "@/app/(tabs)/index";
+import Settings from "@/app/(tabs)/settings";
 import { AppTabs } from "@/components/AppTabs";
 import { useCategories } from "@/hooks/useCategories";
 
