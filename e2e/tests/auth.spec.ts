@@ -40,6 +40,16 @@ test("keeps a long username away from the avatar", async ({ page }) => {
   expect(text!.x + text!.width).toBeLessThanOrEqual(avatar!.x);
 });
 
+test("opens the login form without a JavaScript error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  await page.getByLabel("Adresse e-mail").focus();
+
+  expect(errors).toEqual([]);
+});
+
 test("refuses a wrong password", async ({ page }) => {
   await page.goto("/");
 
