@@ -65,6 +65,10 @@ Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api
 |---|---|---|
 | `DATABASE_URL` | `postgres://coin_binder:coin_binder@localhost:5432/coin_binder` | Base de données |
 | `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée (CORS et écritures), sans `/` final |
+| `LOGIN_LIMIT_PER_EMAIL` | `5` | Échecs de connexion en 15 minutes, par adresse IP et e-mail |
+| `LOGIN_LIMIT_PER_IP` | `20` | Échecs de connexion en 15 minutes, par adresse IP |
+| `REGISTER_LIMIT_PER_IP` | `5` | Demandes d'inscription en 1 heure, par adresse IP |
+| `TRUST_PROXY` | `false` | `true` derrière un proxy qui fixe `X-Real-IP`, comme Railway |
 
 ### Client
 
