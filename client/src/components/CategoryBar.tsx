@@ -46,6 +46,9 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
       paddingLeft: s(10),
       paddingRight: s(6),
     },
+    rowPressed: {
+      opacity: 0.6,
+    },
     nameLine: {
       flex: 5,
       flexDirection: "row",
@@ -211,7 +214,12 @@ export function CategoryBar({
 
   return (
     <View style={styles.container}>
-      <View style={styles.row}>
+      <Pressable
+        onPress={toggle}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        accessible={false}
+        tabIndex={-1}
+      >
         <View style={styles.nameLine}>
           <Text
             style={styles.name}
@@ -244,7 +252,7 @@ export function CategoryBar({
             <Image source={arrowDown} tintColor={barColor} style={styles.arrow} />
           </Animated.View>
         </Pressable>
-      </View>
+      </Pressable>
 
       <Animated.View style={[styles.drawer, drawerStyle]} pointerEvents={expanded ? "auto" : "none"}>
         <View

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addCategory, openCategoryManager, unique } from "./helpers";
+import { addCategory, categoryBar, createCategories, openCategoryManager, unique } from "./helpers";
 
 async function openManager(page: import("@playwright/test").Page) {
   await page.goto("/");
@@ -48,4 +48,18 @@ test("cancels a rename", async ({ page }) => {
   await page.getByRole("button", { name: `Annuler la modification de ${name}` }).click();
 
   await expect(page.getByRole("button", { name: `Renommer ${name}` })).toBeVisible();
+});
+
+test("opens a category from its whole bar", async ({ page }) => {
+  const name = unique("Barre");
+  await createCategories(page, [name]);
+  const bar = categoryBar(page, name);
+  const show = page.getByRole("button", { name: `Afficher les dépenses de ${name}` });
+  const hide = page.getByRole("button", { name: `Masquer les dépenses de ${name}` });
+
+  await bar.getByText("0,00").click();
+  await expect(hide).toBeVisible();
+
+  await hide.click();
+  await expect(show).toBeVisible();
 });
