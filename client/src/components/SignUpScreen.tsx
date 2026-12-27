@@ -12,12 +12,12 @@ import { fonts, Palette, useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { scaled, useScale } from "@/hooks/useScale";
 import { actionErrorMessage, AppError, describeError, inputError } from "@/utils/errors";
+import { validateUsername } from "@/utils/username";
 
 type SignUpScreenProps = {
   onLogIn: () => void;
 };
 
-const USERNAME_MAX_LENGTH = 30;
 const PASSWORD_MIN_LENGTH = 12;
 const TYPING_PAUSE = 600;
 const NOTICE = `${OWNER} utilise ces données pour faire marcher ton compte et le protéger. Tu peux demander à les consulter, les corriger ou les supprimer.`;
@@ -106,8 +106,9 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
       );
       return;
     }
-    if (Array.from(username.trim()).length > USERNAME_MAX_LENGTH) {
-      setError(inputError(`L’identifiant ne doit pas dépasser ${USERNAME_MAX_LENGTH} caractères.`));
+    const invalidUsername = validateUsername(username);
+    if (invalidUsername) {
+      setError(inputError(invalidUsername));
       return;
     }
     if (!longEnough) {

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-import { getMe, login, logout, register } from "@/api/auth";
+import { getMe, login, logout, register, updateUsername } from "@/api/auth";
 import { ApiError, NetworkError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
 import { AuthProvider, useAuth } from "../AuthContext";
@@ -12,6 +12,7 @@ const mockGetMe = jest.mocked(getMe);
 const mockLogin = jest.mocked(login);
 const mockRegister = jest.mocked(register);
 const mockLogout = jest.mocked(logout);
+const mockUpdateUsername = jest.mocked(updateUsername);
 const mockSetHandler = jest.mocked(setUnauthorizedHandler);
 
 const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
@@ -105,6 +106,26 @@ describe("AuthContext", () => {
 
     expect(mockLogin).not.toHaveBeenCalled();
     expect(result.current.state.status).toBe("anonymous");
+  });
+
+  it("updates the user after a rename, not after a failed one", async () => {
+    mockGetMe.mockResolvedValue(user);
+    const { result } = await renderAuth();
+    await waitFor(() => expect(result.current.state.status).toBe("authenticated"));
+
+    mockUpdateUsername.mockRejectedValueOnce(new NetworkError());
+    await act(async () => {
+      await expect(result.current.rename("Koruji")).rejects.toBeInstanceOf(NetworkError);
+    });
+    expect(result.current.state).toEqual({ status: "authenticated", user });
+
+    const renamed = { ...user, username: "Koruji" };
+    mockUpdateUsername.mockResolvedValue(renamed);
+    await act(async () => {
+      await result.current.rename("Koruji");
+    });
+    expect(mockUpdateUsername).toHaveBeenLastCalledWith("Koruji");
+    expect(result.current.state).toEqual({ status: "authenticated", user: renamed });
   });
 
   it("becomes anonymous when the session expires", async () => {

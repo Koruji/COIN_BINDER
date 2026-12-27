@@ -12,6 +12,10 @@ export function getMe(): Promise<User> {
   return openSession(request<SessionUser>("GET", "/me"));
 }
 
+export function updateUsername(username: string): Promise<User> {
+  return request<User>("PUT", "/me", { username });
+}
+
 export function register(registration: Registration): Promise<void> {
   return request<void>("POST", "/register", registration);
 }
