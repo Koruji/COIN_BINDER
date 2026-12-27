@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderCard } from "@/components/BinderCard";
 import { BinderDialog } from "@/components/BinderDialog";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { EditUsernameForm } from "@/components/EditUsernameForm";
 import { Message } from "@/components/Message";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -14,6 +15,7 @@ import { CONTACT } from "@/constants/owner";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { scaled, useScale } from "@/hooks/useScale";
+import { formatDay } from "@/utils/date";
 import { actionErrorMessage, AppError, describeError } from "@/utils/errors";
 
 function createStyles(scale: number, colors: Palette) {
@@ -65,12 +67,13 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [renaming, setRenaming] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
   if (state.status !== "authenticated") return null;
 
-  const { username, email } = state.user;
+  const { username, email, password_changed_at: passwordChangedAt } = state.user;
 
   async function logOut() {
     setSubmitting(true);
@@ -110,6 +113,14 @@ export default function Settings() {
               onAction={() => setRenaming(true)}
             />
             <SettingsRow label="Adresse e-mail" value={email} />
+            <SettingsRow
+              label="Mot de passe"
+              value="••••••••••••"
+              valueLabel="Masqué"
+              note={passwordChangedAt ? `Modifié le ${formatDay(passwordChangedAt)}` : undefined}
+              actionLabel="Modifier le mot de passe"
+              onAction={() => setChangingPassword(true)}
+            />
           </BinderCard>
 
           <BinderCard title="Mes données" color={colors.coin}>
@@ -151,6 +162,15 @@ export default function Settings() {
         color={colors.text}
       >
         <EditUsernameForm username={username} onSaved={() => setRenaming(false)} />
+      </BinderDialog>
+
+      <BinderDialog
+        visible={changingPassword}
+        onClose={() => setChangingPassword(false)}
+        title="Modifier le mot de passe"
+        color={colors.text}
+      >
+        <ChangePasswordForm onSaved={() => setChangingPassword(false)} />
       </BinderDialog>
     </View>
   );

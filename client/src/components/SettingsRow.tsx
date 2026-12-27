@@ -7,6 +7,8 @@ import { scaled, useScale } from "@/hooks/useScale";
 type SettingsRowProps = {
   label: string;
   value: string;
+  valueLabel?: string;
+  note?: string;
   actionLabel?: string;
   onAction?: () => void;
 };
@@ -38,6 +40,11 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoSemiBold,
       fontSize: s(13),
     },
+    note: {
+      color: colors.secondaryText,
+      fontFamily: fonts.monoRegular,
+      fontSize: s(11),
+    },
     action: {
       color: colors.categories,
       fontFamily: fonts.monoSemiBold,
@@ -46,7 +53,14 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function SettingsRow({ label, value, actionLabel, onAction }: SettingsRowProps) {
+export function SettingsRow({
+  label,
+  value,
+  valueLabel,
+  note,
+  actionLabel,
+  onAction,
+}: SettingsRowProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -55,7 +69,10 @@ export function SettingsRow({ label, value, actionLabel, onAction }: SettingsRow
     <View style={styles.row}>
       <View style={styles.content}>
         <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{value}</Text>
+        <Text style={styles.value} accessibilityLabel={valueLabel}>
+          {value}
+        </Text>
+        {note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
       {actionLabel ? (
         <Pressable

@@ -5,7 +5,7 @@ export type Period = {
     month: number
 }
 
-const MONTH_NAMES = [
+export const MONTH_NAMES = [
     "JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN",
     "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE",
 ];
