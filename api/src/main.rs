@@ -2,9 +2,11 @@ use axum::http::HeaderValue;
 use axum::http::header::STRICT_TRANSPORT_SECURITY;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::{Router, routing::get, routing::post};
+use std::net::SocketAddr;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 mod auth;
+mod client_ip;
 mod config;
 mod cors;
 mod csrf;
@@ -13,6 +15,7 @@ mod error;
 mod json;
 mod models;
 mod password;
+mod rate_limit;
 mod routes;
 mod session;
 mod state;
@@ -26,7 +29,7 @@ async fn main() {
     let config = config::Config::from_env();
     let pool = db::create_pool(config.database_url.as_str()).await;
 
-    let app_state = AppState { pool };
+    let app_state = AppState::new(pool, config.clone());
 
     let app = Router::new()
         .route("/health", get(health_check))
@@ -72,7 +75,12 @@ async fn main() {
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .unwrap();
 }
 
 async fn health_check() -> &'static str {

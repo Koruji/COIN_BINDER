@@ -7,7 +7,7 @@ use crate::routes::expense::create_category_expense;
 async fn state(pool: Db) -> AppState {
     create_mock_user(&pool).await;
 
-    AppState { pool }
+    AppState::new(pool, crate::config::Config::default())
 }
 
 fn user() -> AuthUser {

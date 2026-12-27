@@ -39,6 +39,7 @@ impl FromRequestParts<AppState> for AuthUser {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
     use crate::db::{Db, create_mock_user};
     use axum::http::Request;
     use axum::http::header::COOKIE;
@@ -57,7 +58,7 @@ mod tests {
         .await
         .unwrap();
 
-        AppState { pool }
+        AppState::new(pool, Config::default())
     }
 
     async fn authenticate(state: &AppState, cookie: Option<&str>) -> Result<i64, AppError> {

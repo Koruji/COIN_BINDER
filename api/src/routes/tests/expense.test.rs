@@ -13,7 +13,7 @@ fn user() -> AuthUser {
 async fn setup(pool: Db) -> (AppState, i64) {
     create_mock_user(&pool).await;
 
-    let state = AppState { pool };
+    let state = AppState::new(pool, crate::config::Config::default());
     let payload = NewCategory {
         label: "Courses".to_string(),
         month: None,
