@@ -5,11 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderCard } from "@/components/BinderCard";
 import { InfoRow } from "@/components/InfoRow";
+import { CONTACT, OWNER } from "@/constants/owner";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 
-const OWNER = "COTTIN Jade";
-const CONTACT = "contact@coinbinder.fr";
 const UPDATED_AT = "27 décembre 2026";
 
 function createStyles(scale: number, colors: Palette) {
