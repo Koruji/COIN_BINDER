@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent, within } from "@testing-library/react-native";
 
 import Index from "@/app/(tabs)/index";
 import { NetworkError } from "@/api/errors";
@@ -30,8 +30,8 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
 const mockDimensions = jest.requireMock<{ default: jest.Mock }>(
   "react-native/Libraries/Utilities/useWindowDimensions",
 ).default;
-const setWidth = (width: number) =>
-  mockDimensions.mockReturnValue({ width, height: 757, scale: 1, fontScale: 1 });
+const setWidth = (width: number, height = 757) =>
+  mockDimensions.mockReturnValue({ width, height, scale: 1, fontScale: 1 });
 
 const mockUseCategories = jest.mocked(useCategories);
 
@@ -135,6 +135,29 @@ describe("[integration] Index screen + useCategories", () => {
     expect(
       screen.getByRole("button", { name: "Masquer les dépenses de Courses" }),
     ).toBeOnTheScreen();
+  });
+
+  test("keeps the summary and the month out of the scrolling area, except on a short screen", async () => {
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+    await render(<Index />);
+    const scroll = () => within(screen.getByTestId("home-scroll"));
+
+    expect(screen.getByText("Résumé du mois")).toBeOnTheScreen();
+    expect(scroll().queryByText("Résumé du mois")).not.toBeOnTheScreen();
+    expect(scroll().queryByLabelText("OCT")).not.toBeOnTheScreen();
+    expect(scroll().getByText("Obligatoire")).toBeOnTheScreen();
+
+    setWidth(915, 412);
+    await screen.rerender(<Index />);
+
+    expect(scroll().getByText("Résumé du mois")).toBeOnTheScreen();
+    expect(scroll().getByLabelText("OCT")).toBeOnTheScreen();
   });
 
   test("shows the skeleton and the loading pill while the month is loading", async () => {

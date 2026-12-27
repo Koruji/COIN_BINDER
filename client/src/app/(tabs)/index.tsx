@@ -18,6 +18,7 @@ import { useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
+import { usePinnedHeader } from "@/hooks/usePinnedHeader";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import { MonthSummary } from "@/types/summary";
@@ -35,6 +36,7 @@ export default function Index() {
   const colors = useColors();
   const scale = useScale();
   const insets = useSafeAreaInsets();
+  const pinned = usePinnedHeader();
   const { state } = useAuth();
   const username = state.status === "authenticated" ? state.user.username : "";
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
@@ -67,33 +69,39 @@ export default function Index() {
     return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
   }
 
+  const header = (
+    <View
+      style={[
+        styles.headerBand,
+        {
+          paddingTop: insets.top + scaled(10, scale),
+          paddingBottom: scaled(14, scale),
+          paddingLeft: insets.left + 14,
+          paddingRight: insets.right + 14,
+        },
+      ]}
+    >
+      <Header
+        userName={username}
+        month={period.month}
+        year={period.year}
+        expenses={headerExpenses()}
+        onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
+        onNextMonth={() => setPeriod(shiftMonth(period, 1))}
+      />
+    </View>
+  );
+
   return (
     <View style={styles.root}>
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        {pinned ? header : null}
         <ScrollView
+          testID="home-scroll"
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <View
-            style={[
-              styles.headerBand,
-              {
-                paddingTop: insets.top + scaled(10, scale),
-                paddingBottom: scaled(14, scale),
-                paddingLeft: insets.left + 14,
-                paddingRight: insets.right + 14,
-              },
-            ]}
-          >
-            <Header
-              userName={username}
-              month={period.month}
-              year={period.year}
-              expenses={headerExpenses()}
-              onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
-              onNextMonth={() => setPeriod(shiftMonth(period, 1))}
-            />
-          </View>
+          {pinned ? null : header}
           <View
             style={[
               styles.body,
