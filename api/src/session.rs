@@ -1,3 +1,4 @@
+use crate::db::Db;
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use axum::http::HeaderMap;
 use axum::http::header::COOKIE;
@@ -31,6 +32,14 @@ pub fn expired_cookie() -> String {
     format!("{COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
 }
 
+pub async fn delete_expired(pool: &Db) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM session WHERE expires_at <= now()")
+        .execute(pool)
+        .await?;
+
+    Ok(())
+}
+
 pub fn token_from_headers(headers: &HeaderMap) -> Option<&str> {
     headers
         .get_all(COOKIE)
@@ -44,4 +53,31 @@ pub fn token_from_headers(headers: &HeaderMap) -> Option<&str> {
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::create_mock_user;
+
+    #[sqlx::test]
+    async fn deletes_only_the_expired_sessions(pool: Db) {
+        create_mock_user(&pool).await;
+        sqlx::query(
+            "INSERT INTO session (token_hash, user_id, expires_at)
+                VALUES ('expired', 1, now() - INTERVAL '1 second'),
+                    ('valid', 1, now() + INTERVAL '1 day')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        delete_expired(&pool).await.unwrap();
+
+        let sessions: Vec<String> = sqlx::query_scalar("SELECT token_hash FROM session")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(sessions, ["valid"]);
+    }
 }

@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 mod auth;
+mod cleanup;
 mod client_ip;
 mod config;
 mod cors;
@@ -30,6 +31,7 @@ async fn main() {
     let pool = db::create_pool(config.database_url.as_str()).await;
 
     let app_state = AppState::new(pool, config.clone());
+    tokio::spawn(cleanup::run(app_state.clone()));
 
     let app = Router::new()
         .route("/health", get(health_check))

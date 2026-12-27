@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { Message } from "@/components/Message";
 import { PlaceholderScreen } from "@/components/PlaceholderScreen";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { PrivacyLink } from "@/components/PrivacyLink";
 import { useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { actionErrorMessage, AppError, describeError } from "@/utils/errors";
@@ -29,6 +30,7 @@ export default function Settings() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <PlaceholderScreen />
       <View style={styles.actions}>
+        <PrivacyLink />
         {error ? (
           <Message
             text={actionErrorMessage(

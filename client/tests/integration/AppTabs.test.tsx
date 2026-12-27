@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Pressable, Text } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import History from "@/app/history";
-import Household from "@/app/household";
-import Settings from "@/app/settings";
+import History from "@/app/(tabs)/history";
+import Household from "@/app/(tabs)/household";
+import Settings from "@/app/(tabs)/settings";
 import { AppTabs } from "@/components/AppTabs";
 import { lightColors as colors } from "@/constants/theme";
 import { useSideNav } from "@/hooks/useSideNav";

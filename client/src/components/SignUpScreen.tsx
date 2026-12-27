@@ -7,6 +7,7 @@ import { FormField } from "@/components/FormField";
 import { Message } from "@/components/Message";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Reveal } from "@/components/Reveal";
+import { OWNER } from "@/constants/owner";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -19,6 +20,7 @@ type SignUpScreenProps = {
 const USERNAME_MAX_LENGTH = 30;
 const PASSWORD_MIN_LENGTH = 12;
 const TYPING_PAUSE = 600;
+const NOTICE = `${OWNER} utilise ces données pour faire marcher ton compte et le protéger. Tu peux demander à les consulter, les corriger ou les supprimer.`;
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -133,7 +135,7 @@ export function SignUpScreen({ onLogIn }: SignUpScreenProps) {
   }
 
   return (
-    <AuthLayout title="Créer un compte">
+    <AuthLayout title="Créer un compte" notice={NOTICE}>
       <FormField
         label="Identifiant"
         value={username}

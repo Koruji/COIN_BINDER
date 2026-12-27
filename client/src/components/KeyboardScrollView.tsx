@@ -31,8 +31,10 @@ export function KeyboardScrollView({
   const contentHeight = useRef(0);
 
   const reveal = useCallback(() => {
+    if (!Keyboard.isVisible()) return;
+
     const field = TextInput.State.currentlyFocusedInput();
-    if (!Keyboard.isVisible() || !field || !content.current) return;
+    if (!field || !content.current) return;
 
     field.measureLayout(content.current, (_left, top, _width, height) => {
       const y = revealOffset({
