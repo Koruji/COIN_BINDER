@@ -3,7 +3,7 @@ use crate::client_ip::ClientIp;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
-use crate::models::user::{Credentials, Registration, SessionUser, User};
+use crate::models::user::{Credentials, ProfileUpdate, Registration, SessionUser, User};
 use crate::password::{hash_password, verify_password};
 use crate::rate_limit::{Key, LOGIN_WINDOW, REGISTER_WINDOW, Rule};
 use crate::session;
@@ -24,6 +24,24 @@ const PASSWORD_MAX_LENGTH: usize = 128;
 const EMAIL_MAX_LENGTH: usize = 254;
 const USERNAME_MAX_LENGTH: usize = 30;
 
+fn validate_username(username: &str) -> Result<(), AppError> {
+    let length = username.trim().chars().count();
+
+    if length == 0 {
+        return Err(AppError::Validation(
+            "L’identifiant est obligatoire".to_string(),
+        ));
+    }
+
+    if length > USERNAME_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "L’identifiant ne doit pas dépasser {USERNAME_MAX_LENGTH} caractères"
+        )));
+    }
+
+    Ok(())
+}
+
 fn validate_registration(registration: &Registration) -> Result<(), AppError> {
     let valid_email = matches!(
         registration.email.trim().split_once('@'),
@@ -42,19 +60,7 @@ fn validate_registration(registration: &Registration) -> Result<(), AppError> {
         )));
     }
 
-    let username_length = registration.username.trim().chars().count();
-
-    if username_length == 0 {
-        return Err(AppError::Validation(
-            "L’identifiant est obligatoire".to_string(),
-        ));
-    }
-
-    if username_length > USERNAME_MAX_LENGTH {
-        return Err(AppError::Validation(format!(
-            "L’identifiant ne doit pas dépasser {USERNAME_MAX_LENGTH} caractères"
-        )));
-    }
+    validate_username(&registration.username)?;
 
     let length = registration.password.chars().count();
 
@@ -195,6 +201,25 @@ pub async fn me(
         user,
         csrf_token: session::csrf_token(token),
     }))
+}
+
+pub async fn update_me(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    AppJson(update): AppJson<ProfileUpdate>,
+) -> Result<Json<User>, AppError> {
+    validate_username(&update.username)?;
+
+    let user = sqlx::query_as::<_, User>(
+        "UPDATE users SET username = $1 WHERE id = $2
+            RETURNING id, email, username, created_at",
+    )
+    .bind(update.username.trim())
+    .bind(auth_user.user_id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(user))
 }
 
 pub async fn logout(

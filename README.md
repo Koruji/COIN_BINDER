@@ -142,6 +142,7 @@ L'application est hébergée sur Railway : le client et l'API ont chacun leur `D
 | `POST` | `/login` | Ouvre une session et dépose son cookie |
 | `POST` | `/logout` | Ferme la session |
 | `GET` | `/me` | Profil de l'utilisateur connecté |
+| `PUT` | `/me` | Modifie l'identifiant |
 | `GET` | `/categories?month=YYYY-MM` | Liste des catégories du mois (récurrentes et ponctuelles de ce mois) avec leur total (`amount`) et leur part (`ratio`) |
 | `POST` | `/categories` | Crée une catégorie, ponctuelle si `month` est fourni |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |

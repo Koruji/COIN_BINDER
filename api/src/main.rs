@@ -38,7 +38,7 @@ async fn main() {
         .route("/register", post(routes::auth::register))
         .route("/login", post(routes::auth::login))
         .route("/logout", post(routes::auth::logout))
-        .route("/me", get(routes::auth::me))
+        .route("/me", get(routes::auth::me).put(routes::auth::update_me))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),

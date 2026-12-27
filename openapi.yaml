@@ -163,6 +163,55 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - auth
+      summary: Update the logged-in user's profile
+      operationId: updateUserProfile
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+            example:
+              username: Johnny
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: johndoe@example.com
+                username: Johnny
+                created_at: "2026-10-01T09:30:00Z"
+        '400':
+          description: Invalid request or username
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                usernameMissing:
+                  summary: Empty username
+                  value:
+                    message: L’identifiant est obligatoire
+                usernameLength:
+                  summary: Username too long
+                  value:
+                    message: L’identifiant ne doit pas dépasser 30 caractères
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /categories:
     get:
@@ -703,6 +752,15 @@ components:
         password:
           type: string
           format: password
+    ProfileUpdate:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Leading and trailing spaces are removed.
     User:
       type: object
       required: [id, email, username, created_at]
