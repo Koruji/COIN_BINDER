@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -51,6 +52,7 @@ function createStyles(scale: number, colors: Palette) {
       color: colors.secondaryText,
       fontFamily: fonts.monoRegular,
       fontSize: s(11),
+      lineHeight: s(17),
       textAlign: "center",
     },
   });
@@ -136,7 +138,9 @@ export default function Settings() {
             <PrimaryButton label="Se déconnecter" onPress={logOut} disabled={submitting} />
           </View>
 
-          <Text style={styles.footer}>© 2026 - COIN BINDER</Text>
+          <Text style={styles.footer}>
+            © 2026 - COIN BINDER{"\n"}v{Constants.expoConfig?.version}
+          </Text>
         </View>
       </ScrollView>
 

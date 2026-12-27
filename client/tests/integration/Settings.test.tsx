@@ -5,6 +5,10 @@ import { ApiError, NetworkError } from "@/api/errors";
 import { useAuth } from "@/contexts/AuthContext";
 
 jest.mock("@/contexts/AuthContext");
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { expoConfig: { version: "1.2.3" } },
+}));
 jest.mock("react-native-safe-area-context", () =>
   require("react-native-safe-area-context/jest/mock").default,
 );
@@ -120,6 +124,12 @@ describe("[integration] Settings", () => {
 
     expect(rename).toHaveBeenCalledTimes(1);
     await act(async () => finish());
+  });
+
+  test("shows the version of the application", async () => {
+    await render(<Settings />);
+
+    expect(screen.getByText(/COIN BINDER/)).toHaveTextContent(/v1\.2\.3$/);
   });
 
   test("logs the user out", async () => {
