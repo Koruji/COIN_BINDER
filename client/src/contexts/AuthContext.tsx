@@ -1,9 +1,9 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
-import { getMe, login, logout, register, updateUsername } from "@/api/auth";
+import { getMe, login, logout, register, updatePassword, updateUsername } from "@/api/auth";
 import { ApiError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
-import type { Credentials, Registration, User } from "@/types/user";
+import type { Credentials, PasswordChange, Registration, User } from "@/types/user";
 import { AppError, describeError } from "@/utils/errors";
 
 type AuthState =
@@ -18,6 +18,7 @@ type Auth = {
   signUp: (registration: Registration) => Promise<void>;
   signOut: () => Promise<void>;
   rename: (username: string) => Promise<void>;
+  changePassword: (change: PasswordChange) => Promise<void>;
   retry: () => void;
 };
 
@@ -81,12 +82,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "anonymous" });
   }, []);
 
-  const rename = useCallback(async (username: string) => {
-    const user = await updateUsername(username);
+  const refreshUser = useCallback((user: User) => {
     setState((current) =>
       current.status === "authenticated" ? { status: "authenticated", user } : current,
     );
   }, []);
+
+  const rename = useCallback(
+    async (username: string) => refreshUser(await updateUsername(username)),
+    [refreshUser],
+  );
+
+  const changePassword = useCallback(
+    async (change: PasswordChange) => refreshUser(await updatePassword(change)),
+    [refreshUser],
+  );
 
   const retry = useCallback(() => {
     setState({ status: "loading" });
@@ -94,7 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ state, signIn, signUp, signOut, rename, retry }}>
+    <AuthContext.Provider
+      value={{ state, signIn, signUp, signOut, rename, changePassword, retry }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -18,12 +18,20 @@ pub struct ProfileUpdate {
     pub username: String,
 }
 
+#[derive(serde::Deserialize)]
+pub struct PasswordChange {
+    pub current_password: String,
+    pub new_password: String,
+    pub logout_others: bool,
+}
+
 #[derive(serde::Serialize, sqlx::FromRow)]
 pub struct User {
     pub id: i64,
     pub email: String,
     pub username: String,
     pub created_at: DateTime<Utc>,
+    pub password_changed_at: Option<DateTime<Utc>>,
 }
 
 #[derive(serde::Serialize)]

@@ -1,7 +1,7 @@
 use axum::http::HeaderValue;
 use axum::http::header::STRICT_TRANSPORT_SECURITY;
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum::{Router, routing::get, routing::post};
+use axum::{Router, routing::get, routing::post, routing::put};
 use std::net::SocketAddr;
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -39,6 +39,7 @@ async fn main() {
         .route("/login", post(routes::auth::login))
         .route("/logout", post(routes::auth::logout))
         .route("/me", get(routes::auth::me).put(routes::auth::update_me))
+        .route("/me/password", put(routes::auth::change_password))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),

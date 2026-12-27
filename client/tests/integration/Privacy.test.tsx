@@ -28,6 +28,7 @@ describe("[integration] Privacy page", () => {
       /Base légale : le contrat/,
       /Base légale : l’intérêt légitime/,
       /sont obligatoires/,
+      /date de son dernier changement/,
       /Seuls COTTIN Jade.*et Railway/,
       /7 jours/,
       /30 jours/,

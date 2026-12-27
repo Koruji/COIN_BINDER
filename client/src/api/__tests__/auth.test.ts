@@ -1,8 +1,8 @@
-import { getMe, login, logout, updateUsername } from "@/api/auth";
+import { getMe, login, logout, updatePassword, updateUsername } from "@/api/auth";
 import { request, setCsrfToken } from "@/api/request";
 
 const mockFetch = jest.fn();
-const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z", password_changed_at: null };
 const credentials = { email: user.email, password: "im-a-password" };
 
 function respond(body?: unknown) {
@@ -65,6 +65,23 @@ describe("csrf token", () => {
     const [url, options] = mockFetch.mock.lastCall ?? [];
     expect(url).toBe("http://api.test/me");
     expect(options).toMatchObject({ method: "PUT", body: JSON.stringify({ username: "John" }) });
+    expect(sentHeaders()).toMatchObject({ "X-CSRF-Token": "abc" });
+  });
+
+  it("sends the password change with the token", async () => {
+    const change = {
+      current_password: "im-a-password",
+      new_password: "a-new-password",
+      logout_others: true,
+    };
+    setCsrfToken("abc");
+    respond(user);
+
+    await expect(updatePassword(change)).resolves.toEqual(user);
+
+    const [url, options] = mockFetch.mock.lastCall ?? [];
+    expect(url).toBe("http://api.test/me/password");
+    expect(options).toMatchObject({ method: "PUT", body: JSON.stringify(change) });
     expect(sentHeaders()).toMatchObject({ "X-CSRF-Token": "abc" });
   });
 

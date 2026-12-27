@@ -136,7 +136,10 @@ export default function Privacy() {
           "Données gardées",
           colors.categories,
           <>
-            <InfoRow label="Compte" value="Adresse e-mail, identifiant, mot de passe haché" />
+            <InfoRow
+              label="Compte"
+              value="Adresse e-mail, identifiant, mot de passe haché et date de son dernier changement"
+            />
             <InfoRow label="Budget" value="Catégories et dépenses" />
             <InfoRow label="Connexion" value="Sessions ouvertes" />
             <InfoRow label="Sécurité" value="Adresse IP" />

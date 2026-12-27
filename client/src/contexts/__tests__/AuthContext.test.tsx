@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-import { getMe, login, logout, register, updateUsername } from "@/api/auth";
+import { getMe, login, logout, register, updatePassword, updateUsername } from "@/api/auth";
 import { ApiError, NetworkError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
 import { AuthProvider, useAuth } from "../AuthContext";
@@ -12,10 +12,11 @@ const mockGetMe = jest.mocked(getMe);
 const mockLogin = jest.mocked(login);
 const mockRegister = jest.mocked(register);
 const mockLogout = jest.mocked(logout);
+const mockUpdatePassword = jest.mocked(updatePassword);
 const mockUpdateUsername = jest.mocked(updateUsername);
 const mockSetHandler = jest.mocked(setUnauthorizedHandler);
 
-const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z", password_changed_at: null };
 
 const renderAuth = () => renderHook(() => useAuth(), { wrapper: AuthProvider });
 
@@ -126,6 +127,31 @@ describe("AuthContext", () => {
     });
     expect(mockUpdateUsername).toHaveBeenLastCalledWith("Koruji");
     expect(result.current.state).toEqual({ status: "authenticated", user: renamed });
+  });
+
+  it("updates the user after a password change, not after a refused one", async () => {
+    const change = {
+      current_password: "im-a-password",
+      new_password: "a-new-password",
+      logout_others: true,
+    };
+    mockGetMe.mockResolvedValue(user);
+    const { result } = await renderAuth();
+    await waitFor(() => expect(result.current.state.status).toBe("authenticated"));
+
+    mockUpdatePassword.mockRejectedValueOnce(new ApiError(400, "incorrect"));
+    await act(async () => {
+      await expect(result.current.changePassword(change)).rejects.toBeInstanceOf(ApiError);
+    });
+    expect(result.current.state).toEqual({ status: "authenticated", user });
+
+    const changed = { ...user, password_changed_at: "2026-12-27T18:45:00Z" };
+    mockUpdatePassword.mockResolvedValue(changed);
+    await act(async () => {
+      await result.current.changePassword(change);
+    });
+    expect(mockUpdatePassword).toHaveBeenLastCalledWith(change);
+    expect(result.current.state).toEqual({ status: "authenticated", user: changed });
   });
 
   it("becomes anonymous when the session expires", async () => {

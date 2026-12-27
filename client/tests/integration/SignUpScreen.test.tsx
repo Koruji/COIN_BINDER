@@ -23,6 +23,7 @@ beforeEach(() => {
     signUp,
     signOut: jest.fn(),
     rename: jest.fn(),
+    changePassword: jest.fn(),
     retry: jest.fn(),
   });
 });

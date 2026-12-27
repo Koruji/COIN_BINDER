@@ -3,6 +3,7 @@ import { act, render, screen, userEvent } from "@testing-library/react-native";
 import Settings from "@/app/(tabs)/settings";
 import { ApiError, NetworkError } from "@/api/errors";
 import { useAuth } from "@/contexts/AuthContext";
+import type { User } from "@/types/user";
 
 jest.mock("@/contexts/AuthContext");
 jest.mock("expo-constants", () => ({
@@ -15,20 +16,27 @@ jest.mock("react-native-safe-area-context", () =>
 
 const signOut = jest.fn();
 const rename = jest.fn();
-const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z" };
+const changePassword = jest.fn();
+const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z", password_changed_at: null };
 
 beforeEach(() => {
   signOut.mockReset();
   rename.mockReset();
+  changePassword.mockReset();
+  logInAs(user);
+});
+
+function logInAs(account: User) {
   jest.mocked(useAuth).mockReturnValue({
-    state: { status: "authenticated", user },
+    state: { status: "authenticated", user: account },
     signIn: jest.fn(),
     signUp: jest.fn(),
     signOut,
     rename,
+    changePassword,
     retry: jest.fn(),
   });
-});
+}
 
 const press = (name: string) =>
   userEvent.setup().press(screen.getByRole("button", { name }));
@@ -124,6 +132,34 @@ describe("[integration] Settings", () => {
 
     expect(rename).toHaveBeenCalledTimes(1);
     await act(async () => finish());
+  });
+
+  test("shows when the password was changed, only after a first change", async () => {
+    await render(<Settings />);
+    expect(screen.getByText("Mot de passe")).toBeOnTheScreen();
+    expect(screen.queryByText(/Modifié le/)).toBeNull();
+
+    logInAs({ ...user, password_changed_at: "2026-12-27T12:00:00Z" });
+    await screen.rerender(<Settings />);
+
+    expect(screen.getByText("Modifié le 27 décembre 2026")).toBeOnTheScreen();
+  });
+
+  test("changes the password and closes the dialog", async () => {
+    const typing = userEvent.setup();
+    await render(<Settings />);
+    await press("Modifier le mot de passe");
+
+    await typing.type(screen.getByLabelText("Mot de passe actuel"), "im-a-password");
+    await typing.type(screen.getByLabelText("Nouveau mot de passe"), "a-new-password");
+    await typing.type(
+      screen.getByLabelText("Confirmer le nouveau mot de passe"),
+      "a-new-password",
+    );
+    await press("Mettre à jour");
+
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeOnTheScreen();
   });
 
   test("shows the version of the application", async () => {
