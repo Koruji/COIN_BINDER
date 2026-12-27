@@ -16,7 +16,9 @@ paths:
       tags:
         - auth
       summary: Create an account
-      description: Does not open a session, call /login afterwards.
+      description: >-
+        Does not open a session, call /login afterwards.
+        Limited to 5 requests per hour and per address, invalid requests excluded.
       operationId: register
       security: []
       requestBody:
@@ -69,6 +71,8 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 message: Un compte existe déjà avec cette adresse e-mail
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /login:
@@ -76,6 +80,9 @@ paths:
       tags: 
         - auth
       summary: Log in and open a session
+      description: >-
+        Limited to 5 failures in 15 minutes per address and email, and to 20 failures
+        in 15 minutes per address. A successful login resets the counter of the email.
       operationId: login
       security: []
       requestBody:
@@ -111,6 +118,8 @@ paths:
                 message: Adresse e-mail ou mot de passe incorrect
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /logout:
@@ -962,6 +971,20 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             message: requête refusée
+    TooManyRequests:
+      description: Too many attempts
+      headers:
+        Retry-After:
+          description: Seconds to wait before the next attempt
+          schema:
+            type: integer
+            example: 900
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Trop de tentatives. Réessaie dans 15 minutes.
     Unauthorized:
       description: Missing, invalid or expired session
       content:

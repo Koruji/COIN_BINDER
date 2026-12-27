@@ -1,9 +1,11 @@
 use crate::auth::AuthUser;
+use crate::client_ip::ClientIp;
 use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
 use crate::models::user::{Credentials, Registration, SessionUser, User};
 use crate::password::{hash_password, verify_password};
+use crate::rate_limit::{Key, LOGIN_WINDOW, REGISTER_WINDOW, Rule};
 use crate::session;
 use crate::state::AppState;
 use axum::Json;
@@ -12,6 +14,7 @@ use axum::http::header::SET_COOKIE;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse};
 use std::sync::LazyLock;
+use std::time::Instant;
 
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| hash_password("dummy").expect("Can't hash the password"));
@@ -66,31 +69,71 @@ fn validate_registration(registration: &Registration) -> Result<(), AppError> {
 
 pub async fn register(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     AppJson(registration): AppJson<Registration>,
 ) -> Result<StatusCode, AppError> {
     validate_registration(&registration)?;
+
+    let rules = [Rule {
+        key: Key::RegisterIp(ip),
+        limit: state.config.register_limit_per_ip,
+        window: REGISTER_WINDOW,
+    }];
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
+
     create_user(
         &state.pool,
         &registration.email,
         &registration.username,
         &registration.password,
     )
-    .await?;
+    .await
+    .inspect_err(|error| {
+        if matches!(error, AppError::Database(_)) {
+            state.limiter.cancel(&rules);
+        }
+    })?;
 
     Ok(StatusCode::CREATED)
 }
 
 pub async fn login(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     AppJson(credentials): AppJson<Credentials>,
 ) -> Result<impl IntoResponse, AppError> {
     let email = credentials.email.trim().to_lowercase();
+
+    if email.chars().count() > EMAIL_MAX_LENGTH {
+        return Err(AppError::InvalidCredentials);
+    }
+
+    let rules = [
+        Rule {
+            key: Key::LoginEmail(ip, email.clone()),
+            limit: state.config.login_limit_per_email,
+            window: LOGIN_WINDOW,
+        },
+        Rule {
+            key: Key::LoginIp(ip),
+            limit: state.config.login_limit_per_ip,
+            window: LOGIN_WINDOW,
+        },
+    ];
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
 
     let account =
         sqlx::query_as::<_, (i64, String)>("SELECT id, password_hash FROM users WHERE email = $1")
             .bind(&email)
             .fetch_optional(&state.pool)
-            .await?;
+            .await
+            .inspect_err(|_| state.limiter.cancel(&rules))?;
 
     let hash = match &account {
         Some((_, hash)) => hash,
@@ -102,6 +145,9 @@ pub async fn login(
         Some((id, _)) if password_matches => id,
         _ => return Err(AppError::InvalidCredentials),
     };
+
+    state.limiter.cancel(&rules);
+    state.limiter.reset(&rules[0].key);
 
     let token = session::generate_token();
 

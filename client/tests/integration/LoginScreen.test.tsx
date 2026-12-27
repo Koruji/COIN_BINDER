@@ -41,13 +41,16 @@ describe("LoginScreen", () => {
     });
   });
 
-  test("shows the API message when the credentials are wrong", async () => {
-    signIn.mockRejectedValue(new ApiError(401, "Adresse e-mail ou mot de passe incorrect"));
+  test.each([
+    [401, "Adresse e-mail ou mot de passe incorrect"],
+    [429, "Trop de tentatives. Réessaie dans 15 minutes."],
+  ])("shows the API message of a %i", async (status, message) => {
+    signIn.mockRejectedValue(new ApiError(status, message));
     await render(<LoginScreen onSignUp={jest.fn()} />);
 
     await fillAndSubmit("john@example.com", "wrong");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Adresse e-mail ou mot de passe incorrect");
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
   test("asks for both fields before calling the API", async () => {

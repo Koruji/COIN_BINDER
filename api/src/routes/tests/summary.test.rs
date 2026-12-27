@@ -17,7 +17,7 @@ fn user() -> AuthUser {
 async fn state(pool: Db) -> AppState {
     create_mock_user(&pool).await;
 
-    AppState { pool }
+    AppState::new(pool, crate::config::Config::default())
 }
 
 async fn spend(state: &AppState, label: &str, amount: i64) {

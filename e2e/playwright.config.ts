@@ -40,6 +40,8 @@ export default defineConfig({
       env: {
         DATABASE_URL: "postgres://coin_binder:coin_binder@localhost:5432/coin_binder_e2e",
         CLIENT_ORIGIN: CLIENT_URL,
+        LOGIN_LIMIT_PER_IP: "1000",
+        REGISTER_LIMIT_PER_IP: "1000",
       },
     },
     {

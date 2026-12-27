@@ -1,24 +1,38 @@
 use super::*;
+use crate::config::Config;
 use crate::db::Db;
 use axum::extract::FromRequestParts;
 use axum::http::Request;
-use axum::http::header::COOKIE;
+use axum::http::header::{COOKIE, RETRY_AFTER};
+use std::net::{IpAddr, Ipv4Addr};
+
+const IP: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+const OTHER_IP: IpAddr = IpAddr::V4(Ipv4Addr::BROADCAST);
 
 async fn state(pool: Db) -> AppState {
     create_user(&pool, "john@example.com", "John", "im-a-password")
         .await
         .unwrap();
 
-    AppState { pool }
+    AppState::new(pool, Config::default())
 }
 
 async fn attempt(state: &AppState, email: &str, password: &str) -> axum::response::Response {
+    attempt_from(IP, state, email, password).await
+}
+
+async fn attempt_from(
+    ip: IpAddr,
+    state: &AppState,
+    email: &str,
+    password: &str,
+) -> axum::response::Response {
     let credentials = Credentials {
         email: email.to_string(),
         password: password.to_string(),
     };
 
-    login(State(state.clone()), AppJson(credentials))
+    login(State(state.clone()), ClientIp(ip), AppJson(credentials))
         .await
         .into_response()
 }
@@ -132,7 +146,7 @@ async fn sign_up(state: &AppState, email: &str, username: &str, password: &str) 
         password: password.to_string(),
     };
 
-    register(State(state.clone()), AppJson(registration))
+    register(State(state.clone()), ClientIp(IP), AppJson(registration))
         .await
         .into_response()
         .status()
@@ -213,4 +227,113 @@ async fn names_the_existing_accounts_after_their_email(pool: Db) {
         .await
         .unwrap();
     assert_eq!(usernames, ["john".to_string(), "a".repeat(30)]);
+}
+
+#[sqlx::test]
+async fn blocks_an_email_after_5_failures_whether_it_exists_or_not(pool: Db) {
+    let state = state(pool).await;
+
+    for email in ["john@example.com", "nobody@example.com"] {
+        for _ in 0..5 {
+            assert_eq!(attempt(&state, email, "wrong").await.status(), 401);
+        }
+
+        let variant = format!(" {} ", email.to_uppercase());
+        let response = attempt(&state, &variant, "im-a-password").await;
+
+        assert_eq!(response.status(), 429);
+        let retry_after: u64 = response.headers()[RETRY_AFTER]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!((841..=900).contains(&retry_after));
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(
+            body,
+            r#"{"message":"Trop de tentatives. Réessaie dans 15 minutes."}"#
+        );
+    }
+
+    let response = attempt_from(OTHER_IP, &state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 200);
+}
+
+#[sqlx::test]
+async fn blocks_an_address_after_20_failures_on_different_emails(pool: Db) {
+    let state = state(pool).await;
+
+    for index in 0..20 {
+        let email = format!("user{index}@example.com");
+        assert_eq!(attempt(&state, &email, "wrong").await.status(), 401);
+    }
+
+    let response = attempt(&state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 429);
+}
+
+#[sqlx::test]
+async fn a_successful_login_resets_the_counter_of_the_email(pool: Db) {
+    let state = state(pool).await;
+
+    for _ in 0..3 {
+        for _ in 0..4 {
+            let response = attempt(&state, "john@example.com", "wrong").await;
+            assert_eq!(response.status(), 401);
+        }
+
+        let response = attempt(&state, "john@example.com", "im-a-password").await;
+        assert_eq!(response.status(), 200);
+    }
+}
+
+#[sqlx::test]
+async fn does_not_count_the_successful_logins(pool: Db) {
+    let mut state = state(pool).await;
+    state.config = Config {
+        login_limit_per_ip: 1,
+        ..Config::default()
+    }
+    .into();
+
+    for _ in 0..3 {
+        let response = attempt(&state, "john@example.com", "im-a-password").await;
+        assert_eq!(response.status(), 200);
+    }
+}
+
+#[sqlx::test]
+async fn keeps_a_logged_in_user_connected_while_logins_are_blocked(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+
+    for _ in 0..6 {
+        attempt(&state, "john@example.com", "wrong").await;
+    }
+
+    assert!(authenticate(&state, &headers).await.is_ok());
+}
+
+#[sqlx::test]
+async fn blocks_the_sign_ups_of_an_address_after_5_requests(pool: Db) {
+    let state = state(pool).await;
+
+    assert_eq!(sign_up(&state, "invalid", "Bob", "bob-password").await, 400);
+    assert_eq!(
+        sign_up(&state, "john@example.com", "Bob", "bob-password").await,
+        409
+    );
+    for index in 0..4 {
+        let email = format!("bob{index}@example.com");
+        assert_eq!(sign_up(&state, &email, "Bob", "bob-password").await, 201);
+    }
+
+    for email in ["bob5@example.com", "john@example.com"] {
+        assert_eq!(sign_up(&state, email, "Bob", "bob-password").await, 429);
+    }
+
+    let response = attempt(&state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 200);
 }
