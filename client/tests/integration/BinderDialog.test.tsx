@@ -3,6 +3,10 @@ import { Text } from "react-native";
 
 import { BinderDialog } from "@/components/BinderDialog";
 
+jest.mock("react-native-safe-area-context", () =>
+  require("react-native-safe-area-context/jest/mock").default,
+);
+
 describe("[integration] BinderDialog", () => {
   test("renders nothing when it is not visible", async () => {
     await render(

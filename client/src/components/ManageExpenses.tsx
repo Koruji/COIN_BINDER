@@ -280,6 +280,7 @@ export function ManageExpenses({ category, categories, period, onChanged }: Mana
           <ScrollView
             style={styles.list}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
             nestedScrollEnabled
           >
             {targets.map((target) => (
@@ -352,6 +353,7 @@ export function ManageExpenses({ category, categories, period, onChanged }: Mana
         <ScrollView
           style={styles.list}
           contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
         >
           {category.expenses.map((expense) =>

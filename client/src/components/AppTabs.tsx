@@ -8,6 +8,7 @@ import { NavTab } from "@/components/NavTab";
 import { navIcons } from "@/constants/icons";
 import { useColors } from "@/constants/theme";
 import { BlurTargetProvider } from "@/contexts/BlurTargetContext";
+import { useBottomInset } from "@/hooks/useBottomInset";
 import { useSideNav } from "@/hooks/useSideNav";
 
 type AppTabsProps = {
@@ -19,6 +20,7 @@ const STRIP_SIZE = 24;
 export function AppTabs({ hasHousehold = false }: AppTabsProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { inset: bottomInset } = useBottomInset();
   const side = useSideNav();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
 
@@ -50,7 +52,7 @@ export function AppTabs({ hasHousehold = false }: AppTabsProps) {
             style={[
               side
                 ? [styles.sideStrip, { width: STRIP_SIZE + insets.right }]
-                : [styles.bottomStrip, { height: Math.max(STRIP_SIZE, insets.bottom) }],
+                : [styles.bottomStrip, { height: Math.max(STRIP_SIZE, bottomInset) }],
               { backgroundColor: colors.text },
             ]}
           />

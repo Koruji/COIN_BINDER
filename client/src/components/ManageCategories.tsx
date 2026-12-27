@@ -477,7 +477,12 @@ export function ManageCategories({ categories, period, onChanged }: ManageCatego
             <Text style={styles.empty}>Aucune catégorie à gérer</Text>
           ) : null
         ) : (
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+          <ScrollView
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
             {manageable.map((category) => {
               const rowFailed = failure?.kind === category.id && failure.error.kind !== "input";
               const deleting = shownRunning === category.id;

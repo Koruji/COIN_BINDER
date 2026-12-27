@@ -124,6 +124,7 @@ describe("AppTabs", () => {
     [16, 24],
     [34, 34],
     [48, 48],
+    [390, 24],
   ])("fits the strip to a safe area of %i", async (bottom, height) => {
     await renderTabs({ bottom });
 
