@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
+import { CardColumns } from "@/components/CardColumns";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { DataUnavailable } from "@/components/DataUnavailable";
 import { ErrorPill } from "@/components/ErrorPill";
@@ -17,6 +18,7 @@ import { useColors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
+import { usePinnedHeader } from "@/hooks/usePinnedHeader";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import { MonthSummary } from "@/types/summary";
@@ -34,6 +36,7 @@ export default function Index() {
   const colors = useColors();
   const scale = useScale();
   const insets = useSafeAreaInsets();
+  const pinned = usePinnedHeader();
   const { state } = useAuth();
   const username = state.status === "authenticated" ? state.user.username : "";
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
@@ -66,33 +69,39 @@ export default function Index() {
     return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
   }
 
+  const header = (
+    <View
+      style={[
+        styles.headerBand,
+        {
+          paddingTop: insets.top + scaled(10, scale),
+          paddingBottom: scaled(14, scale),
+          paddingLeft: insets.left + 14,
+          paddingRight: insets.right + 14,
+        },
+      ]}
+    >
+      <Header
+        userName={username}
+        month={period.month}
+        year={period.year}
+        expenses={headerExpenses()}
+        onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
+        onNextMonth={() => setPeriod(shiftMonth(period, 1))}
+      />
+    </View>
+  );
+
   return (
     <View style={styles.root}>
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        {pinned ? header : null}
         <ScrollView
+          testID="home-scroll"
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <View
-            style={[
-              styles.headerBand,
-              {
-                paddingTop: insets.top + scaled(10, scale),
-                paddingBottom: scaled(14, scale),
-                paddingLeft: insets.left + 14,
-                paddingRight: insets.right + 14,
-              },
-            ]}
-          >
-            <Header
-              userName={username}
-              month={period.month}
-              year={period.year}
-              expenses={headerExpenses()}
-              onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
-              onNextMonth={() => setPeriod(shiftMonth(period, 1))}
-            />
-          </View>
+          {pinned ? null : header}
           <View
             style={[
               styles.body,
@@ -109,15 +118,21 @@ export default function Index() {
               <DataUnavailable error={error} onRetry={reload} />
             ) : shownMonth ? (
               <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
-                <MandatoryCard
-                  expenses={mandatoryCategory?.expenses ?? []}
-                  total={mandatoryCategory?.amount ?? 0}
-                />
-                <CategoriesCard
-                  categories={otherCategories}
-                  total={shownMonth.summary.categories_expenses}
-                  onManageExpenses={(category) => setDialogCategoryId(category.id)}
-                  onManageCategories={() => setManageCategoriesOpen(true)}
+                <CardColumns
+                  left={
+                    <MandatoryCard
+                      expenses={mandatoryCategory?.expenses ?? []}
+                      total={mandatoryCategory?.amount ?? 0}
+                    />
+                  }
+                  right={
+                    <CategoriesCard
+                      categories={otherCategories}
+                      total={shownMonth.summary.categories_expenses}
+                      onManageExpenses={(category) => setDialogCategoryId(category.id)}
+                      onManageCategories={() => setManageCategoriesOpen(true)}
+                    />
+                  }
                 />
               </View>
             ) : null}
@@ -177,7 +192,6 @@ const styles = StyleSheet.create({
   cards: {
     alignSelf: "stretch",
     alignItems: "center",
-    gap: 24,
   },
   body: {
     flex: 1,
