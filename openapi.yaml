@@ -27,12 +27,13 @@ paths:
               $ref: '#/components/schemas/NewAccount'
             example:
               email: johndoe@example.com
+              username: John
               password: im-a-password
       responses:
         '201':
           description: Account created, without a response body
         '400':
-          description: Invalid request, email or password length
+          description: Invalid request, email, username or password
           content:
             application/json:
               schema:
@@ -41,11 +42,19 @@ paths:
                 invalidEmail:
                   summary: Invalid email
                   value:
-                    message: L’identifiant doit être une adresse email
+                    message: L’adresse e-mail n’est pas valide
                 emailLength:
                   summary: Email too long
                   value:
-                    message: L'identifiant ne doit pas dépasser 254 caractères
+                    message: L’adresse e-mail ne doit pas dépasser 254 caractères
+                usernameMissing:
+                  summary: Empty username
+                  value:
+                    message: L’identifiant est obligatoire
+                usernameLength:
+                  summary: Username too long
+                  value:
+                    message: L’identifiant ne doit pas dépasser 30 caractères
                 passwordLength:
                   summary: Password too short or too long
                   value:
@@ -59,7 +68,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                message: Un compte existe déjà avec cet identifiant
+                message: Un compte existe déjà avec cette adresse e-mail
         '500':
           $ref: '#/components/responses/InternalError'
   /login:
@@ -99,7 +108,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                message: Identifiant ou mot de passe incorrect
+                message: Adresse e-mail ou mot de passe incorrect
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -138,6 +147,7 @@ paths:
               example:
                 id: 1
                 email: johndoe@example.com
+                username: John
                 created_at: "2026-10-01T09:30:00Z"
                 csrf_token: 5b713a9a28869fa2499397646571279b06aefd5c93591b4464989c395a321ae9
         '401':
@@ -657,13 +667,18 @@ components:
   schemas:
     NewAccount:
       type: object
-      required: [email, password]
+      required: [email, username, password]
       properties:
         email:
           type: string
           format: email
           maxLength: 254
           description: Leading and trailing spaces are removed, case is ignored. Unique.
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Leading and trailing spaces are removed. Shown on the home screen, not unique.
         password:
           type: string
           format: password
@@ -681,7 +696,7 @@ components:
           format: password
     User:
       type: object
-      required: [id, email, created_at]
+      required: [id, email, username, created_at]
       properties:
         id:
           type: integer
@@ -689,6 +704,8 @@ components:
         email:
           type: string
           format: email
+        username:
+          type: string
         created_at:
           type: string
           format: date-time

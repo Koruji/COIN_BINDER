@@ -22,7 +22,7 @@ pub enum AppError {
     #[error("erreur base de données : {0}")]
     Database(#[from] sqlx::Error),
 
-    #[error("Identifiant ou mot de passe incorrect")]
+    #[error("Adresse e-mail ou mot de passe incorrect")]
     InvalidCredentials,
 
     #[error("requête refusée")]
