@@ -144,6 +144,7 @@ L'application est hébergée sur Railway : le client et l'API ont chacun leur `D
 | `GET` | `/me` | Profil de l'utilisateur connecté |
 | `PUT` | `/me` | Modifie l'identifiant |
 | `PUT` | `/me/password` | Change le mot de passe |
+| `GET` | `/me/export` | Télécharge le profil, les catégories et les dépenses en JSON |
 | `GET` | `/categories?month=YYYY-MM` | Liste des catégories du mois (récurrentes et ponctuelles de ce mois) avec leur total (`amount`) et leur part (`ratio`) |
 | `POST` | `/categories` | Crée une catégorie, ponctuelle si `month` est fourni |
 | `GET` `PUT` `DELETE` | `/categories/{id}` | Lit, modifie, supprime une catégorie |
