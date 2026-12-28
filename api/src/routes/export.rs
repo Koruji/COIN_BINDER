@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION};
 use axum::response::IntoResponse;
-use chrono::Utc;
+use chrono::{SubsecRound, Utc};
 use std::collections::HashMap;
 
 pub async fn export_data(
@@ -59,9 +59,13 @@ pub async fn export_data(
             (CACHE_CONTROL, "no-store"),
         ],
         Json(DataExport {
-            exported_at: Utc::now(),
+            exported_at: Utc::now().trunc_subsecs(0),
             user,
             categories,
         }),
     ))
 }
+
+#[cfg(test)]
+#[path = "tests/export.test.rs"]
+mod tests;
