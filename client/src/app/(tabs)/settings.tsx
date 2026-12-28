@@ -7,6 +7,7 @@ import { BinderCard } from "@/components/BinderCard";
 import { BinderDialog } from "@/components/BinderDialog";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { EditUsernameForm } from "@/components/EditUsernameForm";
+import { ExportDataLink } from "@/components/ExportDataLink";
 import { Message } from "@/components/Message";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SettingsLink } from "@/components/SettingsLink";
@@ -129,6 +130,7 @@ export default function Settings() {
               description="Confidentialité et mentions légales"
               href="/privacy"
             />
+            <ExportDataLink />
             <SettingsLink
               title="Exercer un droit ou poser une question"
               description={`${CONTACT}, réponse sous un mois`}

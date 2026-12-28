@@ -11,7 +11,6 @@ import { scaled, useScale } from "@/hooks/useScale";
 
 type AuthLayoutProps = {
   title: string;
-  notice?: string;
   children: ReactNode;
 };
 
@@ -64,20 +63,12 @@ function createStyles(scale: number, colors: Palette, top: number) {
     footer: {
       width: "100%",
       maxWidth: 420,
-      gap: s(4),
       marginTop: s(16),
-    },
-    notice: {
-      color: colors.secondaryText,
-      fontFamily: fonts.monoRegular,
-      fontSize: s(12),
-      lineHeight: s(18),
-      textAlign: "center",
     },
   });
 }
 
-export function AuthLayout({ title, notice, children }: AuthLayoutProps) {
+export function AuthLayout({ title, children }: AuthLayoutProps) {
   const scale = useScale();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -111,7 +102,6 @@ export function AuthLayout({ title, notice, children }: AuthLayoutProps) {
           </View>
         </BinderCard>
         <View style={styles.footer}>
-          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           <PrivacyLink />
         </View>
       </KeyboardScrollView>

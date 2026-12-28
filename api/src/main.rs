@@ -40,6 +40,7 @@ async fn main() {
         .route("/logout", post(routes::auth::logout))
         .route("/me", get(routes::auth::me).put(routes::auth::update_me))
         .route("/me/password", put(routes::auth::change_password))
+        .route("/me/export", get(routes::export::export_data))
         .route(
             "/categories",
             get(routes::category::list_category).post(routes::category::create_category),

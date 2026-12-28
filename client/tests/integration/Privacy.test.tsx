@@ -34,6 +34,8 @@ describe("[integration] Privacy page", () => {
       /30 jours/,
       /États-Unis est possible/,
       /consulter, corriger, récupérer ou supprimer/,
+      /télécharger toi-même ton profil, tes catégories et tes dépenses/,
+      /Pour toute autre demande, écris à contact@coinbinder\.fr/,
       /réclamation à la/,
       /Railway Corporation/,
     ]) {

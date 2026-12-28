@@ -277,6 +277,55 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/export:
+    get:
+      tags:
+        - auth
+      summary: Export the logged-in user's data
+      description: >-
+        Returns a JSON file with the profile, the categories and their expenses.
+        It never contains the password hash or a session token.
+      operationId: exportUserData
+      responses:
+        '200':
+          description: Data exported
+          headers:
+            Content-Disposition:
+              description: Downloads the response as a file
+              schema:
+                type: string
+                example: attachment; filename="coin-binder-donnees.json"
+            Cache-Control:
+              description: Keeps the data out of the caches
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExport'
+              example:
+                exported_at: "2026-12-28T18:00:00Z"
+                user:
+                  id: 1
+                  email: johndoe@example.com
+                  username: John
+                  created_at: "2026-10-01T09:30:00Z"
+                  password_changed_at: null
+                categories:
+                  - label: Courses
+                    month: null
+                    created_at: "2026-10-01T09:35:00Z"
+                    expenses:
+                      - label: Marché
+                        month: "2026-12"
+                        amount_cents: 1250
+                        created_at: "2026-12-05T10:00:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /categories:
     get:
       tags:
@@ -1032,6 +1081,50 @@ components:
       properties:
         message:
           type: string
+    DataExport:
+      type: object
+      required: [exported_at, user, categories]
+      properties:
+        exported_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportedCategory'
+    ExportedCategory:
+      type: object
+      required: [label, month, created_at, expenses]
+      properties:
+        label:
+          type: string
+        month:
+          type: string
+          nullable: true
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: Month of a one-month category (YYYY-MM), or null for a recurring category.
+        created_at:
+          type: string
+          format: date-time
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportedExpense'
+    ExportedExpense:
+      type: object
+      required: [label, month, amount_cents, created_at]
+      properties:
+        label:
+          type: string
+        month:
+          $ref: '#/components/schemas/Month'
+        amount_cents:
+          $ref: '#/components/schemas/ExpenseAmount'
+        created_at:
+          type: string
+          format: date-time
   responses:
     InvalidMonth:
       description: Month missing or not in YYYY-MM format

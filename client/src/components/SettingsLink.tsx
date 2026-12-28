@@ -8,8 +8,7 @@ import { scaled, useScale } from "@/hooks/useScale";
 type SettingsLinkProps = {
   title: string;
   description: string;
-  href: Href;
-};
+} & ({ href: Href } | { onPress: () => void; disabled: boolean });
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -45,20 +44,41 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function SettingsLink({ title, description, href }: SettingsLinkProps) {
+export function SettingsLink({ title, description, ...target }: SettingsLinkProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
+  const label = `${title} ${description}`;
+
+  const content = (
+    <>
+      <View style={styles.content}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.description}>{description}</Text>
+      </View>
+      <Text style={styles.arrow}>{"href" in target ? "→" : "↓"}</Text>
+    </>
+  );
+
+  if ("href" in target) {
+    return (
+      <Link href={target.href} asChild>
+        <Pressable accessibilityLabel={label} style={styles.link}>
+          {content}
+        </Pressable>
+      </Link>
+    );
+  }
 
   return (
-    <Link href={href} asChild>
-      <Pressable accessibilityLabel={`${title} ${description}`} style={styles.link}>
-        <View style={styles.content}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.description}>{description}</Text>
-        </View>
-        <Text style={styles.arrow}>→</Text>
-      </Pressable>
-    </Link>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={target.onPress}
+      disabled={target.disabled}
+      style={styles.link}
+    >
+      {content}
+    </Pressable>
   );
 }
