@@ -71,6 +71,12 @@ describe("[integration] Settings", () => {
     expect(screen.getByRole("link", { name: /contact@coinbinder\.fr/ })).toBeOnTheScreen();
   });
 
+  test("offers to download the data", async () => {
+    await render(<Settings />);
+
+    expect(screen.getByRole("button", { name: /Télécharger mes données/ })).toBeOnTheScreen();
+  });
+
   test("renames the user and closes the dialog", async () => {
     await openForm();
     expect(input()).toHaveDisplayValue("John");
