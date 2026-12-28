@@ -9,7 +9,7 @@ import { CONTACT, OWNER } from "@/constants/owner";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 
-const UPDATED_AT = "27 décembre 2026";
+const UPDATED_AT = "28 décembre 2026";
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -215,7 +215,14 @@ export default function Privacy() {
               Tu peux demander à consulter, corriger, récupérer ou supprimer tes données, et à
               limiter leur usage. Tu peux aussi t’opposer à l’usage de ton adresse IP.
             </Text>
-            <Text style={styles.text}>Écris à {contact}. La réponse arrive sous un mois.</Text>
+            <Text style={styles.text}>
+              Une fois connecté, tu peux télécharger toi-même ton profil, tes catégories et tes
+              dépenses : Paramètres, puis « Télécharger mes données ». Le fichier est au format
+              JSON.
+            </Text>
+            <Text style={styles.text}>
+              Pour toute autre demande, écris à {contact}. La réponse arrive sous un mois.
+            </Text>
             <Text style={styles.text}>
               Si elle ne te convient pas, tu peux adresser une réclamation à la{" "}
               <Link href="https://www.cnil.fr/fr/plaintes" target="_blank" style={styles.link}>
