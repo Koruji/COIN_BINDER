@@ -46,15 +46,16 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
       paddingLeft: s(10),
       paddingRight: s(6),
     },
-    nameLine: {
-      flex: 5,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      gap: s(6),
+    rowPressed: {
+      opacity: 0.6,
+    },
+    nameBlock: {
+      flex: 6,
+      minWidth: 0,
+      alignItems: "flex-start",
+      gap: s(4),
     },
     name: {
-      flexShrink: 1,
       color: colors.text,
       fontFamily: fonts.monoBold,
       fontSize: s(12),
@@ -72,7 +73,7 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
       fontSize: s(10),
     },
     track: {
-      flex: 6,
+      flex: 5,
       height: s(8),
       marginHorizontal: s(8),
       backgroundColor: colors.card,
@@ -86,6 +87,7 @@ function createStyles(scale: number, color: string, colors: Palette, oneMonth: b
     },
     amount: {
       flex: 3,
+      minWidth: s(60),
       textAlign: "right",
       color: colors.text,
       fontFamily: fonts.monoRegular,
@@ -211,11 +213,16 @@ export function CategoryBar({
 
   return (
     <View style={styles.container}>
-      <View style={styles.row}>
-        <View style={styles.nameLine}>
+      <Pressable
+        onPress={toggle}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        accessible={false}
+        tabIndex={-1}
+      >
+        <View style={styles.nameBlock}>
           <Text
             style={styles.name}
-            numberOfLines={2}
+            numberOfLines={3}
             accessibilityLabel={oneMonth ? `${name}, catégorie ponctuelle` : undefined}
           >
             {name}
@@ -244,7 +251,7 @@ export function CategoryBar({
             <Image source={arrowDown} tintColor={barColor} style={styles.arrow} />
           </Animated.View>
         </Pressable>
-      </View>
+      </Pressable>
 
       <Animated.View style={[styles.drawer, drawerStyle]} pointerEvents={expanded ? "auto" : "none"}>
         <View

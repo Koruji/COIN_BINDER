@@ -8,8 +8,8 @@ import {
   SpaceGrotesk_700Bold,
 } from "@expo-google-fonts/space-grotesk";
 import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
 
-import { AuthGate } from "@/components/AuthGate";
 import { LaunchScreen } from "@/components/LaunchScreen";
 import { AuthProvider } from "@/contexts/AuthContext";
 
@@ -28,7 +28,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <AuthGate />
+      <Stack screenOptions={{ headerShown: false }} />
     </AuthProvider>
   );
 }

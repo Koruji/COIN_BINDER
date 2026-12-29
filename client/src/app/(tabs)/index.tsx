@@ -1,10 +1,10 @@
-import { BlurTargetView } from "expo-blur";
 import { useNavigation } from "expo-router";
-import { ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BinderDialog } from "@/components/BinderDialog";
+import { CardColumns } from "@/components/CardColumns";
 import { CategoriesCard } from "@/components/CategoriesCard";
 import { DataUnavailable } from "@/components/DataUnavailable";
 import { ErrorPill } from "@/components/ErrorPill";
@@ -15,8 +15,10 @@ import { ManageCategories } from "@/components/ManageCategories";
 import { ManageExpenses } from "@/components/ManageExpenses";
 import { MandatoryCard } from "@/components/MandatoryCard";
 import { useColors } from "@/constants/theme";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_MIN_DURATION, useDelayedFlag } from "@/hooks/useDelayedFlag";
+import { usePinnedHeader } from "@/hooks/usePinnedHeader";
 import { scaled, useScale } from "@/hooks/useScale";
 import { CategoryRow } from "@/types/categories";
 import { MonthSummary } from "@/types/summary";
@@ -34,7 +36,9 @@ export default function Index() {
   const colors = useColors();
   const scale = useScale();
   const insets = useSafeAreaInsets();
-  const blurTarget = useRef<ComponentRef<typeof View>>(null);
+  const pinned = usePinnedHeader();
+  const { state } = useAuth();
+  const username = state.status === "authenticated" ? state.user.username : "";
   const [dialogCategoryId, setDialogCategoryId] = useState<number | null>(null);
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false);
   const [period, setPeriod] = useState(() => currentPeriod());
@@ -65,83 +69,90 @@ export default function Index() {
     return shownMonth ? formatAmount(shownMonth.summary.expenses) : " ";
   }
 
+  const header = (
+    <View
+      style={[
+        styles.headerBand,
+        {
+          paddingTop: insets.top + scaled(10, scale),
+          paddingBottom: scaled(14, scale),
+          paddingLeft: insets.left + 14,
+          paddingRight: insets.right + 14,
+        },
+      ]}
+    >
+      <Header
+        userName={username}
+        month={period.month}
+        year={period.year}
+        expenses={headerExpenses()}
+        onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
+        onNextMonth={() => setPeriod(shiftMonth(period, 1))}
+      />
+    </View>
+  );
+
   return (
     <View style={styles.root}>
-      <BlurTargetView ref={blurTarget} style={styles.root}>
-        <View style={[styles.screen, { backgroundColor: colors.background }]}>
-          <ScrollView
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        {pinned ? header : null}
+        <ScrollView
+          testID="home-scroll"
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          {pinned ? null : header}
+          <View
+            style={[
+              styles.body,
+              {
+                paddingLeft: insets.left + 14,
+                paddingRight: insets.right + 14,
+                paddingBottom: 24,
+              },
+            ]}
           >
-            <View
-              style={[
-                styles.headerBand,
-                {
-                  paddingTop: insets.top + scaled(10, scale),
-                  paddingBottom: scaled(14, scale),
-                  paddingLeft: insets.left + 14,
-                  paddingRight: insets.right + 14,
-                },
-              ]}
-            >
-              <Header
-                userName="Koruji"
-                month={period.month}
-                year={period.year}
-                remaining="1040, 61"
-                savings="100, 00"
-                expenses={headerExpenses()}
-                onPreviousMonth={() => setPeriod(shiftMonth(period, -1))}
-                onNextMonth={() => setPeriod(shiftMonth(period, 1))}
-              />
-            </View>
-            <View
-              style={[
-                styles.body,
-                {
-                  paddingLeft: insets.left + 14,
-                  paddingRight: insets.right + 14,
-                  paddingBottom: 24,
-                },
-              ]}
-            >
-              {showSkeleton ? (
-                <HomeSkeleton />
-              ) : error && !summary ? (
-                <DataUnavailable error={error} onRetry={reload} />
-              ) : shownMonth ? (
-                <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
-                  <MandatoryCard
-                    expenses={mandatoryCategory?.expenses ?? []}
-                    total={mandatoryCategory?.amount ?? 0}
-                  />
-                  <CategoriesCard
-                    categories={otherCategories}
-                    total={shownMonth.summary.categories_expenses}
-                    onManageExpenses={(category) => setDialogCategoryId(category.id)}
-                    onManageCategories={() => setManageCategoriesOpen(true)}
-                  />
-                </View>
-              ) : null}
-            </View>
-          </ScrollView>
-          {showPill ? (
-            <LoadingPill text={showSkeleton || !shownMonth ? "Chargement…" : "Mise à jour…"} />
-          ) : error && summary ? (
-            <ErrorPill
-              text="Mise à jour impossible"
-              actionLabel={error.kind === "missing" ? "Actualiser" : "Réessayer"}
-              onAction={reload}
-            />
-          ) : null}
-        </View>
-      </BlurTargetView>
+            {showSkeleton ? (
+              <HomeSkeleton />
+            ) : error && !summary ? (
+              <DataUnavailable error={error} onRetry={reload} />
+            ) : shownMonth ? (
+              <View style={[styles.cards, { pointerEvents: summary ? "auto" : "none" }]}>
+                <CardColumns
+                  left={
+                    <MandatoryCard
+                      expenses={mandatoryCategory?.expenses ?? []}
+                      total={mandatoryCategory?.amount ?? 0}
+                    />
+                  }
+                  right={
+                    <CategoriesCard
+                      categories={otherCategories}
+                      total={shownMonth.summary.categories_expenses}
+                      onManageExpenses={(category) => setDialogCategoryId(category.id)}
+                      onManageCategories={() => setManageCategoriesOpen(true)}
+                    />
+                  }
+                />
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+        {showPill ? (
+          <LoadingPill text={showSkeleton || !shownMonth ? "Chargement…" : "Mise à jour…"} />
+        ) : error && summary ? (
+          <ErrorPill
+            text="Mise à jour impossible"
+            actionLabel={error.kind === "missing" ? "Actualiser" : "Réessayer"}
+            onAction={reload}
+          />
+        ) : null}
+      </View>
 
       <BinderDialog
         visible={dialogCategory !== undefined}
         onClose={() => setDialogCategoryId(null)}
         title={dialogCategory?.name ?? ""}
-        blurTarget={blurTarget}
       >
         {dialogCategory ? (
           <ManageExpenses
@@ -157,7 +168,6 @@ export default function Index() {
         visible={manageCategoriesOpen}
         onClose={() => setManageCategoriesOpen(false)}
         title="Gérer les catégories"
-        blurTarget={blurTarget}
       >
         <ManageCategories categories={categories} period={period} onChanged={reload} />
       </BinderDialog>
@@ -182,7 +192,6 @@ const styles = StyleSheet.create({
   cards: {
     alignSelf: "stretch",
     alignItems: "center",
-    gap: 24,
   },
   body: {
     flex: 1,

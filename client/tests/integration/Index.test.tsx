@@ -1,12 +1,14 @@
-import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent, within } from "@testing-library/react-native";
 
-import Index from "@/app/index";
+import Index from "@/app/(tabs)/index";
 import { NetworkError } from "@/api/errors";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCategories } from "@/hooks/useCategories";
 import { LOADER_DELAY, LOADER_MIN_DURATION } from "@/hooks/useDelayedFlag";
 import { CategoryRow } from "@/types/categories";
 import { describeError } from "@/utils/errors";
 
+jest.mock("@/contexts/AuthContext");
 jest.mock("@/hooks/useCategories");
 jest.mock("expo-router", () => {
   const navigation = { addListener: () => () => {} };
@@ -19,6 +21,17 @@ jest.mock("@/utils/period", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const mockDimensions = jest.requireMock<{ default: jest.Mock }>(
+  "react-native/Libraries/Utilities/useWindowDimensions",
+).default;
+const setWidth = (width: number, height = 757) =>
+  mockDimensions.mockReturnValue({ width, height, scale: 1, fontScale: 1 });
 
 const mockUseCategories = jest.mocked(useCategories);
 
@@ -53,8 +66,101 @@ function waitFor(duration: number) {
 }
 
 describe("[integration] Index screen + useCategories", () => {
+  beforeEach(() => {
+    setWidth(390);
+    jest.mocked(useAuth).mockReturnValue({
+      state: {
+        status: "authenticated",
+        user: {
+          id: 1,
+          email: "john@example.com",
+          username: "John",
+          created_at: "2026-10-01T00:00:00Z",
+          password_changed_at: null,
+        },
+      },
+      signIn: jest.fn(),
+      signUp: jest.fn(),
+      signOut: jest.fn(),
+      rename: jest.fn(),
+      changePassword: jest.fn(),
+      removeAccount: jest.fn(),
+      retry: jest.fn(),
+    });
+  });
+
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  test("greets the logged-in user", async () => {
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+
+    await render(<Index />);
+
+    expect(screen.getByText("John !")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Avatar de John")).toBeOnTheScreen();
+  });
+
+  test("puts the cards side by side when the phone is unfolded, without closing anything", async () => {
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+    const user = userEvent.setup();
+    setWidth(340);
+    await render(<Index />);
+    expect(screen.getByTestId("card-columns")).not.toHaveStyle({ flexDirection: "row" });
+    await user.press(screen.getByRole("button", { name: "Next month" }));
+    await user.press(
+      screen.getByRole("button", { name: "Afficher les dépenses de Courses" }),
+    );
+
+    setWidth(700);
+    await screen.rerender(<Index />);
+
+    const columns = screen.getByTestId("card-columns");
+    expect(columns).toHaveStyle({ flexDirection: "row" });
+    for (const column of columns.children) {
+      expect(column).toHaveStyle({ width: "50%", flexShrink: 1 });
+      expect(column).not.toHaveStyle({ flex: 1 });
+    }
+    expect(screen.getByLabelText("NOV")).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "Masquer les dépenses de Courses" }),
+    ).toBeOnTheScreen();
+  });
+
+  test("keeps the summary and the month out of the scrolling area, except on a short screen", async () => {
+    mockUseCategories.mockReturnValue({
+      categories,
+      summary,
+      loading: false,
+      error: null,
+      reload: jest.fn(),
+    });
+    await render(<Index />);
+    const scroll = () => within(screen.getByTestId("home-scroll"));
+
+    expect(screen.getByText("Résumé du mois")).toBeOnTheScreen();
+    expect(scroll().queryByText("Résumé du mois")).not.toBeOnTheScreen();
+    expect(scroll().queryByLabelText("OCT")).not.toBeOnTheScreen();
+    expect(scroll().getByText("Obligatoire")).toBeOnTheScreen();
+
+    setWidth(915, 412);
+    await screen.rerender(<Index />);
+
+    expect(scroll().getByText("Résumé du mois")).toBeOnTheScreen();
+    expect(scroll().getByLabelText("OCT")).toBeOnTheScreen();
   });
 
   test("shows the skeleton and the loading pill while the month is loading", async () => {

@@ -1,10 +1,20 @@
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
-import { ComponentRef, ReactNode, RefObject, useEffect, useMemo } from "react";
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { ReactNode, useMemo } from "react";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from "react-native";
 
+import { DialogArea } from "@/components/DialogArea";
+import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { fonts, Palette, radii, useColors } from "@/constants/theme";
+import { useBlurTarget } from "@/contexts/BlurTargetContext";
 import { scaled, useScale } from "@/hooks/useScale";
 
 type BinderDialogProps = {
@@ -12,7 +22,6 @@ type BinderDialogProps = {
   onClose: () => void;
   title: string;
   color?: string;
-  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
   children?: ReactNode;
 };
 
@@ -25,10 +34,7 @@ function createStyles(scale: number, color: string, colors: Palette) {
 
   return StyleSheet.create({
     overlay: {
-      ...StyleSheet.absoluteFill,
-      justifyContent: "center",
-      alignItems: "center",
-      paddingHorizontal: 14,
+      flex: 1,
     },
     backdrop: {
       ...StyleSheet.absoluteFill,
@@ -37,6 +43,7 @@ function createStyles(scale: number, color: string, colors: Palette) {
     dialog: {
       width: "100%",
       maxWidth: 560,
+      flexShrink: 1,
     },
     tabs: {
       zIndex: 1,
@@ -79,11 +86,15 @@ function createStyles(scale: number, color: string, colors: Palette) {
       backgroundColor: color,
     },
     body: {
-      minHeight: s(160),
-      padding: s(14),
+      flexGrow: 0,
+      flexShrink: 1,
       backgroundColor: colors.card,
       borderBottomLeftRadius: s(radii.large),
       borderBottomRightRadius: s(radii.large),
+    },
+    content: {
+      minHeight: s(160),
+      padding: s(14),
     },
   });
 }
@@ -93,69 +104,68 @@ export function BinderDialog({
   onClose,
   title,
   color,
-  blurTarget,
   children,
 }: BinderDialogProps) {
   const scale = useScale();
   const colors = useColors();
+  const blurTarget = useBlurTarget();
   const dialogColor = color ?? colors.categories;
   const styles = useMemo(
     () => createStyles(scale, dialogColor, colors),
     [scale, dialogColor, colors],
   );
 
-  useEffect(() => {
-    if (!visible) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      onClose();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [visible, onClose]);
-
   if (!visible) {
     return null;
   }
 
   return (
-    <Animated.View
-      style={styles.overlay}
-      entering={FadeIn.duration(180)}
-      exiting={FadeOut.duration(150)}
+    <Modal
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
     >
-      {Platform.OS === "web" ? (
-        <View style={[StyleSheet.absoluteFill, webBlurStyle]} />
-      ) : (
-        <BlurView
-          style={StyleSheet.absoluteFill}
-          intensity={25}
-          tint="light"
-          blurTarget={blurTarget}
-          blurMethod="dimezisBlurView"
-        />
-      )}
-      <View style={styles.backdrop} pointerEvents="none" />
+      <View style={styles.overlay}>
+        {Platform.OS === "web" ? (
+          <View style={[StyleSheet.absoluteFill, webBlurStyle]} />
+        ) : (
+          <BlurView
+            style={StyleSheet.absoluteFill}
+            intensity={25}
+            tint="light"
+            blurTarget={blurTarget}
+            blurMethod="dimezisBlurView"
+          />
+        )}
+        <View style={styles.backdrop} pointerEvents="none" />
 
-      <View style={styles.dialog} accessibilityViewIsModal>
-        <View style={styles.tabs}>
-          <View style={styles.titleTab}>
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
+        <DialogArea>
+          <View style={styles.dialog} accessibilityViewIsModal>
+            <View style={styles.tabs}>
+              <View style={styles.titleTab}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {title}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={styles.closeTab}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+              >
+                <Image source={closeIcon} tintColor={colors.onColor} style={styles.closeIcon} />
+              </Pressable>
+            </View>
+            <View style={styles.bar} />
+            <KeyboardScrollView style={styles.body} contentStyle={styles.content}>
+              {children}
+            </KeyboardScrollView>
           </View>
-          <Pressable
-            onPress={onClose}
-            style={styles.closeTab}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Fermer"
-          >
-            <Image source={closeIcon} tintColor={colors.onColor} style={styles.closeIcon} />
-          </Pressable>
-        </View>
-        <View style={styles.bar} />
-        <View style={styles.body}>{children}</View>
+        </DialogArea>
       </View>
-    </Animated.View>
+    </Modal>
   );
 }

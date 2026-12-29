@@ -14,7 +14,7 @@ type LoginScreenProps = {
 };
 
 export function LoginScreen({ onSignUp }: LoginScreenProps) {
-  const { signIn } = useAuth();
+  const { state, signIn } = useAuth();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,10 +31,12 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
     setError(null);
   }
 
+  const accountDeleted = state.status === "anonymous" && state.accountDeleted;
+
   async function submit() {
     if (submitting) return;
     if (email.trim() === "" || password === "") {
-      setError(inputError("L’identifiant et le mot de passe sont obligatoires."));
+      setError(inputError("L’adresse e-mail et le mot de passe sont obligatoires."));
       return;
     }
     setSubmitting(true);
@@ -49,8 +51,11 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
 
   return (
     <AuthLayout title="Connexion">
+      {accountDeleted && !error ? (
+        <Message variant="success" text="Ton compte a bien été supprimé." />
+      ) : null}
       <FormField
-        label="Identifiant"
+        label="Adresse e-mail"
         value={email}
         onChangeText={changeEmail}
         inputMode="email"

@@ -7,14 +7,13 @@ import { BinderCard } from "@/components/BinderCard";
 import { SkeletonBar } from "@/components/SkeletonBar";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
+import { useWideScreen, WIDE_CONTENT_WIDTH } from "@/hooks/useWideScreen";
 
 type HeaderProps = {
   userName: string;
   avatar?: ImageSource;
   month: number;
   year: number;
-  remaining: string;
-  savings: string;
   expenses: string | null;
   onPreviousMonth?: () => void;
   onNextMonth?: () => void;
@@ -29,6 +28,9 @@ function createStyles(scale: number, colors: Palette) {
       maxWidth: 560,
       gap: s(24),
     },
+    wide: {
+      maxWidth: WIDE_CONTENT_WIDTH,
+    },
     top: {
       position: "absolute",
       top: 0,
@@ -39,6 +41,8 @@ function createStyles(scale: number, colors: Palette) {
       justifyContent: "space-between",
     },
     greeting: {
+      flexShrink: 1,
+      marginRight: s(12),
       marginTop: s(8),
       color: colors.text,
       fontFamily: fonts.titleRegular,
@@ -61,32 +65,11 @@ function createStyles(scale: number, colors: Palette) {
     summary: {
       paddingHorizontal: s(4),
     },
-    mainRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingBottom: s(12),
-    },
-    mainLabel: {
-      color: colors.income,
-      fontFamily: fonts.monoRegular,
-      fontSize: s(12),
-    },
-    mainAmount: {
-      color: colors.income,
-      fontFamily: fonts.monoBold,
-      fontSize: s(17),
-    },
-    divider: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderStyle: "dotted",
-      borderColor: colors.secondaryText,
-    },
     detailRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingTop: s(14),
+      paddingVertical: s(6),
     },
     detail: {
       fontFamily: fonts.monoRegular,
@@ -100,21 +83,20 @@ export function Header({
   avatar,
   month,
   year,
-  remaining,
-  savings,
   expenses,
   onPreviousMonth,
   onNextMonth,
 }: HeaderProps) {
   const scale = useScale();
   const colors = useColors();
+  const wide = useWideScreen();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, wide && styles.wide]}>
       <View>
         <View style={styles.top} pointerEvents="none">
-          <Text style={styles.greeting}>
+          <Text style={styles.greeting} numberOfLines={1}>
             Bonjour, <Text style={styles.name}>{userName} !</Text>
           </Text>
           <Image
@@ -124,21 +106,8 @@ export function Header({
             accessibilityLabel={`Avatar de ${userName}`}
           />
         </View>
-        <BinderCard title="Résumé du mois" color={colors.text} style={styles.card}>
+        <BinderCard title="Résumé du mois" color={colors.text} style={[styles.card, wide && styles.wide]}>
           <View style={styles.summary}>
-            <View style={styles.mainRow}>
-              <Text style={styles.mainLabel}>Reste à vivre</Text>
-              <Text style={styles.mainAmount}>{remaining}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.detailRow}>
-              <Text style={[styles.detail, { color: colors.savings }]}>
-                Economies
-              </Text>
-              <Text style={[styles.detail, { color: colors.savings }]}>
-                {savings}
-              </Text>
-            </View>
             <View style={styles.detailRow}>
               <Text style={[styles.detail, { color: colors.mandatory }]}>
                 Dépenses

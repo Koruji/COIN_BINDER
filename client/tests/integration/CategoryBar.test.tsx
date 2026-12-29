@@ -36,6 +36,21 @@ describe("[integration] CategoryBar + formatAmount", () => {
     expect(hide).toBeExpanded();
   });
 
+  test.each(["CIVIC", "188,90"])("toggles the expenses drawer by pressing %s", async (text) => {
+    const user = userEvent.setup();
+    await render(
+      <CategoryBar name="CIVIC" amount="188,90" ratio={0.4} expenses={expenses} />,
+    );
+
+    await user.press(screen.getByText(text));
+    expect(screen.getByRole("button", { name: "Masquer les dépenses de CIVIC" })).toBeExpanded();
+
+    await user.press(screen.getByText(text));
+    expect(
+      screen.getByRole("button", { name: "Afficher les dépenses de CIVIC" }),
+    ).toBeCollapsed();
+  });
+
   test("calls onManageExpenses when pressing the manage button", async () => {
     const user = userEvent.setup();
     const onManageExpenses = jest.fn();

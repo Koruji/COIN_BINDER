@@ -6,3 +6,4 @@
 /e2e/playwright-report
 /api/e2e.db*
 .env
+/compte-rendu

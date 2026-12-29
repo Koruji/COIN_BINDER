@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: COIN_BINDER_API
-  version: 0.2.0
+  version: 0.2.1
 servers:
   - url: http://localhost:3000
 tags:
@@ -16,7 +16,9 @@ paths:
       tags:
         - auth
       summary: Create an account
-      description: Does not open a session, call /login afterwards.
+      description: >-
+        Does not open a session, call /login afterwards.
+        Limited to 5 requests per hour and per address, invalid requests excluded.
       operationId: register
       security: []
       requestBody:
@@ -27,12 +29,13 @@ paths:
               $ref: '#/components/schemas/NewAccount'
             example:
               email: johndoe@example.com
+              username: John
               password: im-a-password
       responses:
         '201':
           description: Account created, without a response body
         '400':
-          description: Invalid request, email or password length
+          description: Invalid request, email, username or password
           content:
             application/json:
               schema:
@@ -41,11 +44,19 @@ paths:
                 invalidEmail:
                   summary: Invalid email
                   value:
-                    message: L’identifiant doit être une adresse email
+                    message: L’adresse e-mail n’est pas valide
                 emailLength:
                   summary: Email too long
                   value:
-                    message: L'identifiant ne doit pas dépasser 254 caractères
+                    message: L’adresse e-mail ne doit pas dépasser 254 caractères
+                usernameMissing:
+                  summary: Empty username
+                  value:
+                    message: L’identifiant est obligatoire
+                usernameLength:
+                  summary: Username too long
+                  value:
+                    message: L’identifiant ne doit pas dépasser 30 caractères
                 passwordLength:
                   summary: Password too short or too long
                   value:
@@ -59,7 +70,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                message: Un compte existe déjà avec cet identifiant
+                message: Un compte existe déjà avec cette adresse e-mail
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /login:
@@ -67,6 +80,9 @@ paths:
       tags: 
         - auth
       summary: Log in and open a session
+      description: >-
+        Limited to 5 failures in 15 minutes per address and email, and to 20 failures
+        in 15 minutes per address. A successful login resets the counter of the email.
       operationId: login
       security: []
       requestBody:
@@ -99,9 +115,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                message: Identifiant ou mot de passe incorrect
+                message: Adresse e-mail ou mot de passe incorrect
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /logout:
@@ -138,8 +156,210 @@ paths:
               example:
                 id: 1
                 email: johndoe@example.com
+                username: John
                 created_at: "2026-10-01T09:30:00Z"
+                password_changed_at: null
                 csrf_token: 5b713a9a28869fa2499397646571279b06aefd5c93591b4464989c395a321ae9
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - auth
+      summary: Update the logged-in user's profile
+      operationId: updateUserProfile
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+            example:
+              username: Johnny
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: johndoe@example.com
+                username: Johnny
+                created_at: "2026-10-01T09:30:00Z"
+                password_changed_at: null
+        '400':
+          description: Invalid request or username
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                usernameMissing:
+                  summary: Empty username
+                  value:
+                    message: L’identifiant est obligatoire
+                usernameLength:
+                  summary: Username too long
+                  value:
+                    message: L’identifiant ne doit pas dépasser 30 caractères
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - auth
+      summary: Delete the logged-in user's account
+      description: >-
+        Deletes the account with its sessions, categories and expenses. This cannot be undone.
+        Limited to 5 wrong passwords in 15 minutes per account, shared with /me/password.
+        A wrong password returns 400, not 401, because the session stays valid.
+      operationId: deleteAccount
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletion'
+            example:
+              password: im-a-password
+      responses:
+        '204':
+          description: Account deleted, session cookie removed
+        '400':
+          description: Invalid request or wrong password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Le mot de passe est incorrect
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /me/password:
+    put:
+      tags:
+        - auth
+      summary: Change the logged-in user's password
+      description: >-
+        Limited to 5 wrong passwords in 15 minutes per account, shared with DELETE /me.
+        A wrong current password returns 400, not 401, because the session stays valid.
+      operationId: changePassword
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+            example:
+              current_password: im-a-password
+              new_password: a-new-password
+              logout_others: true
+      responses:
+        '200':
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: johndoe@example.com
+                username: John
+                created_at: "2026-10-01T09:30:00Z"
+                password_changed_at: "2026-12-27T18:45:00Z"
+        '400':
+          description: Invalid request, wrong current password or refused new password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                wrongPassword:
+                  summary: Wrong current password
+                  value:
+                    message: Le mot de passe actuel est incorrect
+                passwordLength:
+                  summary: New password too short or too long
+                  value:
+                    message: Le mot de passe doit faire entre 12 et 128 caractères
+                samePassword:
+                  summary: New password identical to the current one
+                  value:
+                    message: Le nouveau mot de passe doit être différent de l’actuel
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/export:
+    get:
+      tags:
+        - auth
+      summary: Export the logged-in user's data
+      description: >-
+        Returns a JSON file with the profile, the categories and their expenses.
+        It never contains the password hash or a session token.
+      operationId: exportUserData
+      responses:
+        '200':
+          description: Data exported
+          headers:
+            Content-Disposition:
+              description: Downloads the response as a file
+              schema:
+                type: string
+                example: attachment; filename="coin-binder-donnees.json"
+            Cache-Control:
+              description: Keeps the data out of the caches
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExport'
+              example:
+                exported_at: "2026-12-28T18:00:00Z"
+                user:
+                  id: 1
+                  email: johndoe@example.com
+                  username: John
+                  created_at: "2026-10-01T09:30:00Z"
+                  password_changed_at: null
+                categories:
+                  - label: Courses
+                    month: null
+                    created_at: "2026-10-01T09:35:00Z"
+                    expenses:
+                      - label: Marché
+                        month: "2026-12"
+                        amount_cents: 1250
+                        created_at: "2026-12-05T10:00:00Z"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -657,13 +877,18 @@ components:
   schemas:
     NewAccount:
       type: object
-      required: [email, password]
+      required: [email, username, password]
       properties:
         email:
           type: string
           format: email
           maxLength: 254
           description: Leading and trailing spaces are removed, case is ignored. Unique.
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Leading and trailing spaces are removed. Shown on the home screen, not unique.
         password:
           type: string
           format: password
@@ -679,9 +904,40 @@ components:
         password:
           type: string
           format: password
+    ProfileUpdate:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Leading and trailing spaces are removed.
+    PasswordChange:
+      type: object
+      required: [current_password, new_password, logout_others]
+      properties:
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+        logout_others:
+          type: boolean
+          description: Closes all the other sessions of the account.
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
     User:
       type: object
-      required: [id, email, created_at]
+      required: [id, email, username, created_at, password_changed_at]
       properties:
         id:
           type: integer
@@ -689,9 +945,16 @@ components:
         email:
           type: string
           format: email
+        username:
+          type: string
         created_at:
           type: string
           format: date-time
+        password_changed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null until the first password change.
     SessionUser:
       allOf:
         - $ref: '#/components/schemas/User'
@@ -864,6 +1127,50 @@ components:
       properties:
         message:
           type: string
+    DataExport:
+      type: object
+      required: [exported_at, user, categories]
+      properties:
+        exported_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/User'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportedCategory'
+    ExportedCategory:
+      type: object
+      required: [label, month, created_at, expenses]
+      properties:
+        label:
+          type: string
+        month:
+          type: string
+          nullable: true
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: Month of a one-month category (YYYY-MM), or null for a recurring category.
+        created_at:
+          type: string
+          format: date-time
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportedExpense'
+    ExportedExpense:
+      type: object
+      required: [label, month, amount_cents, created_at]
+      properties:
+        label:
+          type: string
+        month:
+          $ref: '#/components/schemas/Month'
+        amount_cents:
+          $ref: '#/components/schemas/ExpenseAmount'
+        created_at:
+          type: string
+          format: date-time
   responses:
     InvalidMonth:
       description: Month missing or not in YYYY-MM format
@@ -945,6 +1252,20 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             message: requête refusée
+    TooManyRequests:
+      description: Too many attempts
+      headers:
+        Retry-After:
+          description: Seconds to wait before the next attempt
+          schema:
+            type: integer
+            example: 900
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Trop de tentatives. Réessaie dans 15 minutes.
     Unauthorized:
       description: Missing, invalid or expired session
       content:

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { BinderCard } from "@/components/BinderCard";
+import { CardColumns } from "@/components/CardColumns";
 import { SkeletonBar } from "@/components/SkeletonBar";
 import { Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
@@ -47,33 +48,37 @@ export function HomeSkeleton() {
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
 
   return (
-    <>
-      <BinderCard title="Obligatoire" color={colors.mandatory}>
-        <View style={[styles.line, styles.header]}>
-          <SkeletonBar width={110} />
-          <SkeletonBar width={70} />
-        </View>
-        <View style={styles.divider} />
-        <View style={styles.list}>
-          {EXPENSE_WIDTHS.map((width) => (
-            <View key={width} style={[styles.line, styles.expense]}>
-              <SkeletonBar width={width} />
-              <SkeletonBar width={48} />
-            </View>
-          ))}
-        </View>
-      </BinderCard>
-      <BinderCard title="Catégories" color={colors.categories}>
-        <View style={[styles.line, styles.header]}>
-          <SkeletonBar width={90} />
-          <SkeletonBar width={70} />
-        </View>
-        <View style={styles.bars}>
-          {CATEGORY_ROWS.map((row) => (
-            <SkeletonBar key={row} height={40} />
-          ))}
-        </View>
-      </BinderCard>
-    </>
+    <CardColumns
+      left={
+        <BinderCard title="Obligatoire" color={colors.mandatory}>
+          <View style={[styles.line, styles.header]}>
+            <SkeletonBar width={110} />
+            <SkeletonBar width={70} />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.list}>
+            {EXPENSE_WIDTHS.map((width) => (
+              <View key={width} style={[styles.line, styles.expense]}>
+                <SkeletonBar width={width} />
+                <SkeletonBar width={48} />
+              </View>
+            ))}
+          </View>
+        </BinderCard>
+      }
+      right={
+        <BinderCard title="Catégories" color={colors.categories}>
+          <View style={[styles.line, styles.header]}>
+            <SkeletonBar width={90} />
+            <SkeletonBar width={70} />
+          </View>
+          <View style={styles.bars}>
+            {CATEGORY_ROWS.map((row) => (
+              <SkeletonBar key={row} height={40} />
+            ))}
+          </View>
+        </BinderCard>
+      }
+    />
   );
 }

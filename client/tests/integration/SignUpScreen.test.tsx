@@ -22,6 +22,9 @@ beforeEach(() => {
     signIn: jest.fn(),
     signUp,
     signOut: jest.fn(),
+    rename: jest.fn(),
+    changePassword: jest.fn(),
+    removeAccount: jest.fn(),
     retry: jest.fn(),
   });
 });
@@ -73,7 +76,8 @@ describe("SignUpScreen", () => {
 
   test("signs up with two identical passwords only", async () => {
     const user = await openSignUp();
-    await user.type(screen.getByLabelText("Identifiant"), " john@example.com ");
+    await user.type(screen.getByLabelText("Adresse e-mail"), " john@example.com ");
+    await user.type(screen.getByLabelText("Identifiant"), " John ");
     await user.type(screen.getByLabelText("Mot de passe"), PASSWORD);
     await pause();
 
@@ -84,20 +88,43 @@ describe("SignUpScreen", () => {
 
     await user.type(confirmation()!, "word");
     await user.press(screen.getByRole("button", { name: "Créer mon compte" }));
-    expect(signUp).toHaveBeenCalledWith({ email: "john@example.com", password: PASSWORD });
+    expect(signUp).toHaveBeenCalledWith({
+      email: "john@example.com",
+      username: "John",
+      password: PASSWORD,
+    });
   });
 
-  test("shows the API message when the account already exists", async () => {
-    signUp.mockRejectedValue(new ApiError(409, "Un compte existe déjà avec cet identifiant"));
+  test.each([
+    ["   ", /obligatoires/],
+    ["a".repeat(31), /30 caractères/],
+  ])("refuses the username %j before calling the API", async (username, message) => {
     const user = await openSignUp();
-    await user.type(screen.getByLabelText("Identifiant"), "john@example.com");
+    await user.type(screen.getByLabelText("Adresse e-mail"), "john@example.com");
+    await user.type(screen.getByLabelText("Identifiant"), username);
+    await user.type(screen.getByLabelText("Mot de passe"), PASSWORD);
+
+    await user.press(screen.getByRole("button", { name: "Créer mon compte" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [409, "Un compte existe déjà avec cette adresse e-mail"],
+    [429, "Trop de tentatives. Réessaie dans 60 minutes."],
+  ])("shows the API message of a %i", async (status, message) => {
+    signUp.mockRejectedValue(new ApiError(status, message));
+    const user = await openSignUp();
+    await user.type(screen.getByLabelText("Adresse e-mail"), "john@example.com");
+    await user.type(screen.getByLabelText("Identifiant"), "John");
     await user.type(screen.getByLabelText("Mot de passe"), PASSWORD);
     await pause();
     await user.type(confirmation()!, PASSWORD);
 
     await user.press(screen.getByRole("button", { name: "Créer mon compte" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/existe déjà/);
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
   test("goes back to the login screen", async () => {

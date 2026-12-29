@@ -2,10 +2,11 @@ import { userEvent } from "@testing-library/react-native";
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { useState } from "react";
 import { Pressable, Text } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import History from "@/app/history";
-import Household from "@/app/household";
-import Settings from "@/app/settings";
+import History from "@/app/(tabs)/history";
+import Household from "@/app/(tabs)/household";
+import Settings from "@/app/(tabs)/settings";
 import { AppTabs } from "@/components/AppTabs";
 import { lightColors as colors } from "@/constants/theme";
 import { useSideNav } from "@/hooks/useSideNav";
@@ -13,7 +14,10 @@ import { useSideNav } from "@/hooks/useSideNav";
 jest.mock("expo-router/build/testing-library/mocks", () => ({}));
 jest.mock("@/hooks/useSideNav");
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ signOut: jest.fn() }),
+  useAuth: () => ({
+    state: { status: "authenticated", user: { username: "John", email: "john@example.com" } },
+    signOut: jest.fn(),
+  }),
 }));
 
 const mockUseSideNav = jest.mocked(useSideNav);
@@ -28,9 +32,13 @@ function Menu() {
   );
 }
 
-function renderTabs({ hasHousehold }: { hasHousehold?: boolean } = {}) {
+function renderTabs({ hasHousehold, bottom = 0 }: { hasHousehold?: boolean; bottom?: number } = {}) {
   return renderRouter({
-    _layout: () => <AppTabs hasHousehold={hasHousehold} />,
+    _layout: () => (
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom, left: 0 }}>
+        <AppTabs hasHousehold={hasHousehold} />
+      </SafeAreaInsetsContext.Provider>
+    ),
     index: Menu,
     history: History,
     household: Household,
@@ -48,6 +56,10 @@ function tabNames() {
 
 function tabShape(name: string) {
   return tab(name).children[0];
+}
+
+function strip() {
+  return screen.getByTestId("nav-strip");
 }
 
 beforeEach(() => {
@@ -76,17 +88,17 @@ describe("AppTabs", () => {
   });
 
   test.each([
-    ["Historique", "/history"],
-    ["Gestionnaire du foyer", "/household"],
-    ["Paramètres", "/settings"],
-  ])("opens the %s placeholder page", async (name, path) => {
+    ["Historique", "/history", "Page en maintenance ..."],
+    ["Gestionnaire du foyer", "/household", "Page en maintenance ..."],
+    ["Paramètres", "/settings", "Fiche perso"],
+  ])("opens the %s page", async (name, path, text) => {
     const user = userEvent.setup();
     const router = await renderTabs({ hasHousehold: true });
 
     await user.press(tab(name));
 
     expect(router.getPathname()).toBe(path);
-    expect(screen.getByText("Page en maintenance ...")).toBeOnTheScreen();
+    expect(screen.getByText(text)).toBeOnTheScreen();
     expect(tab(name)).toBeSelected();
     expect(tab("Menu")).not.toBeSelected();
   });
@@ -108,6 +120,18 @@ describe("AppTabs", () => {
 
     expect(tabShape("Menu")).toHaveStyle({ height: 54, backgroundColor: colors.text });
     expect(tabShape("Historique")).toHaveStyle({ height: 44, backgroundColor: colors.tab });
+  });
+
+  test.each([
+    [0, 24],
+    [16, 24],
+    [34, 34],
+    [48, 48],
+    [390, 24],
+  ])("fits the strip to a safe area of %i", async (bottom, height) => {
+    await renderTabs({ bottom });
+
+    expect(strip()).toHaveStyle({ height });
   });
 
   test("widens the selected tab in the side bar", async () => {

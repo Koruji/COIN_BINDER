@@ -50,6 +50,8 @@ function createStyles(scale: number, colors: Palette, availableWidth: number) {
     group: {
       flexDirection: "row",
       gap: s(4),
+      padding: s(6),
+      margin: -s(6),
     },
     groupGap: {
       width: s(6),
