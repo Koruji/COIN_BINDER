@@ -65,7 +65,7 @@ Variables optionnelles, à mettre dans `api/.env` (voir [`api/.env.example`](api
 |---|---|---|
 | `DATABASE_URL` | `postgres://coin_binder:coin_binder@localhost:5432/coin_binder` | Base de données |
 | `CLIENT_ORIGIN` | `http://localhost:8081` | Seule origine web autorisée (CORS et écritures), sans `/` final |
-| `LOGIN_LIMIT_PER_EMAIL` | `5` | Échecs de connexion en 15 minutes, par adresse IP et e-mail |
+| `LOGIN_LIMIT_PER_EMAIL` | `5` | Échecs de connexion en 15 minutes, par adresse IP et e-mail. Règle aussi les erreurs au changement de mot de passe et à la suppression du compte, comptées ensemble par compte |
 | `LOGIN_LIMIT_PER_IP` | `20` | Échecs de connexion en 15 minutes, par adresse IP |
 | `REGISTER_LIMIT_PER_IP` | `5` | Demandes d'inscription en 1 heure, par adresse IP |
 | `TRUST_PROXY` | `false` | `true` derrière un proxy qui fixe `X-Real-IP`, comme Railway |
@@ -92,7 +92,7 @@ Cette adresse convient au web. Sur un téléphone ou un émulateur, la connexion
 docker run --rm cloudflare/cloudflared:latest tunnel --url http://host.docker.internal:3000
 ```
 
-Mets l'adresse `https://….trycloudflare.com` affichée dans `EXPO_PUBLIC_API_URL`, puis relance Expo. Elle change à chaque lancement et rend l'API accessible depuis Internet : ferme le tunnel après usage.
+Ouvre d'abord l'adresse `https://….trycloudflare.com` affichée, suivie de `/health`, sur le téléphone : elle doit répondre `ok`. Cloudflare ne publie pas toujours l'adresse de ces tunnels gratuits. Mets-la ensuite dans `EXPO_PUBLIC_API_URL`, puis relance Expo. Elle change à chaque lancement et rend l'API accessible depuis Internet : ferme le tunnel après usage.
 
 Au premier lancement, crée un compte depuis l'écran de connexion.
 
@@ -143,6 +143,7 @@ L'application est hébergée sur Railway : le client et l'API ont chacun leur `D
 | `POST` | `/logout` | Ferme la session |
 | `GET` | `/me` | Profil de l'utilisateur connecté |
 | `PUT` | `/me` | Modifie l'identifiant |
+| `DELETE` | `/me` | Supprime le compte et ses données, après vérification du mot de passe |
 | `PUT` | `/me/password` | Change le mot de passe |
 | `GET` | `/me/export` | Télécharge le profil, les catégories et les dépenses en JSON |
 | `GET` | `/categories?month=YYYY-MM` | Liste des catégories du mois (récurrentes et ponctuelles de ce mois) avec leur total (`amount`) et leur part (`ratio`) |
