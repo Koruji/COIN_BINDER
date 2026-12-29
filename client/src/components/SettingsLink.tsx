@@ -8,7 +8,9 @@ import { scaled, useScale } from "@/hooks/useScale";
 type SettingsLinkProps = {
   title: string;
   description: string;
-} & ({ href: Href } | { onPress: () => void; disabled: boolean });
+  danger?: boolean;
+  arrow?: "→" | "↓";
+} & ({ href: Href } | { onPress: () => void; disabled?: boolean });
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -31,6 +33,9 @@ function createStyles(scale: number, colors: Palette) {
       fontFamily: fonts.monoSemiBold,
       fontSize: s(12),
     },
+    danger: {
+      color: colors.danger,
+    },
     description: {
       color: colors.secondaryText,
       fontFamily: fonts.monoRegular,
@@ -44,7 +49,13 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function SettingsLink({ title, description, ...target }: SettingsLinkProps) {
+export function SettingsLink({
+  title,
+  description,
+  danger = false,
+  arrow = "→",
+  ...target
+}: SettingsLinkProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -53,10 +64,10 @@ export function SettingsLink({ title, description, ...target }: SettingsLinkProp
   const content = (
     <>
       <View style={styles.content}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={[styles.title, danger && styles.danger]}>{title}</Text>
         <Text style={styles.description}>{description}</Text>
       </View>
-      <Text style={styles.arrow}>{"href" in target ? "→" : "↓"}</Text>
+      <Text style={styles.arrow}>{arrow}</Text>
     </>
   );
 
