@@ -331,6 +331,49 @@ async fn blocks_the_password_changes_after_5_wrong_passwords(pool: Db) {
     assert_eq!(response.status(), 200);
 }
 
+async fn delete_account(
+    state: &AppState,
+    headers: &HeaderMap,
+    password: &str,
+) -> axum::response::Response {
+    let user = authenticate(state, &with_csrf_token(headers))
+        .await
+        .unwrap();
+    let deletion = AccountDeletion {
+        password: password.to_string(),
+    };
+
+    delete_me(State(state.clone()), user, AppJson(deletion))
+        .await
+        .into_response()
+}
+
+async fn add_expense(state: &AppState, email: &str) {
+    sqlx::query(
+        "WITH new_category AS (
+            INSERT INTO category (user_id, label)
+                SELECT id, 'Courses' FROM users WHERE email = $1
+                RETURNING id, user_id
+        )
+        INSERT INTO expense (user_id, category_id, month, label, amount)
+            SELECT user_id, id, '2026-12', 'Pain', 250 FROM new_category",
+    )
+    .bind(email)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+}
+
+async fn count_rows(state: &AppState) -> (i64, i64, i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM session),
+            (SELECT count(*) FROM category), (SELECT count(*) FROM expense)",
+    )
+    .fetch_one(&state.pool)
+    .await
+    .unwrap()
+}
+
 #[sqlx::test]
 async fn logout_deletes_the_session_and_the_cookie(pool: Db) {
     let state = state(pool).await;
@@ -547,4 +590,101 @@ async fn blocks_the_sign_ups_of_an_address_after_5_requests(pool: Db) {
 
     let response = attempt(&state, "john@example.com", "im-a-password").await;
     assert_eq!(response.status(), 200);
+}
+
+#[sqlx::test]
+async fn deletes_the_account_and_the_data_of_the_logged_in_user_only(pool: Db) {
+    let state = state(pool).await;
+    create_user(&state.pool, "bob@example.com", "Bob", "bob-password")
+        .await
+        .unwrap();
+    attempt(&state, "bob@example.com", "bob-password").await;
+    let current = logged_in(&state).await;
+    let other = logged_in(&state).await;
+    add_expense(&state, "john@example.com").await;
+    add_expense(&state, "bob@example.com").await;
+    assert_eq!(count_rows(&state).await, (2, 3, 2, 2));
+
+    let response = delete_account(&state, &current, "im-a-password").await;
+
+    assert_eq!(response.status(), 204);
+    let cookie = response.headers()[SET_COOKIE].to_str().unwrap();
+    assert!(cookie.starts_with("session=;"));
+    assert!(cookie.contains("Max-Age=0"));
+
+    assert_eq!(count_rows(&state).await, (1, 1, 1, 1));
+    let owners: Vec<String> = sqlx::query_scalar(
+        "SELECT email FROM users
+            JOIN session ON session.user_id = users.id
+            JOIN category ON category.user_id = users.id
+            JOIN expense ON expense.user_id = users.id",
+    )
+    .fetch_all(&state.pool)
+    .await
+    .unwrap();
+    assert_eq!(owners, ["bob@example.com"]);
+    for headers in [&current, &other] {
+        let result = authenticate(&state, headers).await;
+        assert!(matches!(result, Err(AppError::Unauthorized)));
+    }
+}
+
+#[sqlx::test]
+async fn frees_the_email_of_a_deleted_account(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+    add_expense(&state, "john@example.com").await;
+
+    delete_account(&state, &headers, "im-a-password").await;
+
+    let response = attempt(&state, "john@example.com", "im-a-password").await;
+    assert_eq!(response.status(), 401);
+    assert_eq!(
+        sign_up(&state, "john@example.com", "John", "a-new-password").await,
+        201
+    );
+    let response = attempt(&state, "john@example.com", "a-new-password").await;
+    assert_eq!(response.status(), 200);
+    assert_eq!(count_rows(&state).await, (1, 1, 0, 0));
+}
+
+#[sqlx::test]
+async fn deletes_nothing_when_the_password_is_wrong(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+    add_expense(&state, "john@example.com").await;
+
+    for password in ["", "wrong"] {
+        let response = delete_account(&state, &headers, password).await;
+
+        assert_eq!(response.status(), 400);
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(body, r#"{"message":"Le mot de passe est incorrect"}"#);
+    }
+
+    assert_eq!(count_rows(&state).await, (1, 1, 1, 1));
+    assert!(authenticate(&state, &headers).await.is_ok());
+}
+
+#[sqlx::test]
+async fn shares_the_limit_between_the_deletion_and_the_password_change(pool: Db) {
+    let state = state(pool).await;
+    let headers = logged_in(&state).await;
+
+    for _ in 0..3 {
+        let result = change(&state, &headers, "wrong", "a-new-password", true).await;
+        assert!(matches!(result, Err(AppError::Validation(_))));
+    }
+    for _ in 0..2 {
+        let response = delete_account(&state, &headers, "wrong").await;
+        assert_eq!(response.status(), 400);
+    }
+
+    let response = delete_account(&state, &headers, "im-a-password").await;
+    assert_eq!(response.status(), 429);
+    let result = change(&state, &headers, "im-a-password", "a-new-password", true).await;
+    assert!(matches!(result, Err(AppError::TooManyRequests(_))));
+    assert_eq!(count_rows(&state).await, (1, 1, 0, 0));
 }
