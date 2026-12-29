@@ -1,6 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-import { getMe, login, logout, register, updatePassword, updateUsername } from "@/api/auth";
+import {
+  deleteAccount,
+  getMe,
+  login,
+  logout,
+  register,
+  updatePassword,
+  updateUsername,
+} from "@/api/auth";
 import { ApiError, NetworkError } from "@/api/errors";
 import { setUnauthorizedHandler } from "@/api/request";
 import { AuthProvider, useAuth } from "../AuthContext";
@@ -8,6 +16,7 @@ import { AuthProvider, useAuth } from "../AuthContext";
 jest.mock("@/api/auth");
 jest.mock("@/api/request");
 
+const mockDeleteAccount = jest.mocked(deleteAccount);
 const mockGetMe = jest.mocked(getMe);
 const mockLogin = jest.mocked(login);
 const mockRegister = jest.mocked(register);
@@ -70,7 +79,7 @@ describe("AuthContext", () => {
     await act(async () => {
       await result.current.signOut();
     });
-    expect(result.current.state.status).toBe("anonymous");
+    expect(result.current.state).toEqual({ status: "anonymous" });
   });
 
   it("signs up then signs in with the same credentials", async () => {
@@ -152,6 +161,25 @@ describe("AuthContext", () => {
     });
     expect(mockUpdatePassword).toHaveBeenLastCalledWith(change);
     expect(result.current.state).toEqual({ status: "authenticated", user: changed });
+  });
+
+  it("becomes anonymous once the account is deleted, not after a refusal", async () => {
+    mockGetMe.mockResolvedValue(user);
+    const { result } = await renderAuth();
+    await waitFor(() => expect(result.current.state.status).toBe("authenticated"));
+
+    mockDeleteAccount.mockRejectedValueOnce(new ApiError(400, "incorrect"));
+    await act(async () => {
+      await expect(result.current.removeAccount("wrong")).rejects.toBeInstanceOf(ApiError);
+    });
+    expect(result.current.state).toEqual({ status: "authenticated", user });
+
+    mockDeleteAccount.mockResolvedValue();
+    await act(async () => {
+      await result.current.removeAccount("im-a-password");
+    });
+    expect(mockDeleteAccount).toHaveBeenLastCalledWith("im-a-password");
+    expect(result.current.state).toEqual({ status: "anonymous", accountDeleted: true });
   });
 
   it("becomes anonymous when the session expires", async () => {

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BinderCard } from "@/components/BinderCard";
 import { BinderDialog } from "@/components/BinderDialog";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 import { EditUsernameForm } from "@/components/EditUsernameForm";
 import { ExportDataLink } from "@/components/ExportDataLink";
 import { Message } from "@/components/Message";
@@ -69,6 +70,7 @@ export default function Settings() {
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
   const [renaming, setRenaming] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
@@ -138,6 +140,15 @@ export default function Settings() {
             />
           </BinderCard>
 
+          <BinderCard title="Zone sensible" color={colors.danger}>
+            <SettingsLink
+              title="Supprimer mon compte"
+              description="Efface aussi tes catégories et tes dépenses"
+              danger
+              onPress={() => setDeletingAccount(true)}
+            />
+          </BinderCard>
+
           <View style={styles.logout}>
             {error ? (
               <Message
@@ -173,6 +184,15 @@ export default function Settings() {
         color={colors.text}
       >
         <ChangePasswordForm onSaved={() => setChangingPassword(false)} />
+      </BinderDialog>
+
+      <BinderDialog
+        visible={deletingAccount}
+        onClose={() => setDeletingAccount(false)}
+        title="Supprimer mon compte"
+        color={colors.danger}
+      >
+        <DeleteAccountForm />
       </BinderDialog>
     </View>
   );

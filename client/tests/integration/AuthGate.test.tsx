@@ -26,6 +26,7 @@ function renderGate(state: ReturnType<typeof useAuth>["state"]) {
     signOut: jest.fn(),
     rename: jest.fn(),
     changePassword: jest.fn(),
+    removeAccount: jest.fn(),
   });
 
   return render(<AuthGate />);

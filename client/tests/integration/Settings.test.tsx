@@ -17,12 +17,14 @@ jest.mock("react-native-safe-area-context", () =>
 const signOut = jest.fn();
 const rename = jest.fn();
 const changePassword = jest.fn();
+const removeAccount = jest.fn();
 const user = { id: 1, email: "john@example.com", username: "John", created_at: "2026-10-01T00:00:00Z", password_changed_at: null };
 
 beforeEach(() => {
   signOut.mockReset();
   rename.mockReset();
   changePassword.mockReset();
+  removeAccount.mockReset();
   logInAs(user);
 });
 
@@ -34,6 +36,7 @@ function logInAs(account: User) {
     signOut,
     rename,
     changePassword,
+    removeAccount,
     retry: jest.fn(),
   });
 }
@@ -166,6 +169,19 @@ describe("[integration] Settings", () => {
 
     expect(changePassword).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeOnTheScreen();
+  });
+
+  test("asks for the password before deleting the account", async () => {
+    await render(<Settings />);
+    expect(screen.queryByLabelText("Mot de passe")).toBeNull();
+
+    await press("Supprimer mon compte Efface aussi tes catégories et tes dépenses");
+    expect(removeAccount).not.toHaveBeenCalled();
+
+    await userEvent.setup().type(screen.getByLabelText("Mot de passe"), "im-a-password");
+    await press("Supprimer définitivement");
+
+    expect(removeAccount).toHaveBeenCalledWith("im-a-password");
   });
 
   test("shows the version of the application", async () => {

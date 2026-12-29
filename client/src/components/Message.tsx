@@ -9,7 +9,7 @@ import { blend } from "@/utils/color";
 
 type MessageProps = {
   text: string;
-  variant?: "error" | "warning";
+  variant?: "error" | "warning" | "success";
 };
 
 function createStyles(scale: number, color: string, colors: Palette) {
@@ -42,15 +42,22 @@ function createStyles(scale: number, color: string, colors: Palette) {
   });
 }
 
+const variants = {
+  error: { color: "danger", icon: icons.alert },
+  warning: { color: "categories", icon: icons.alert },
+  success: { color: "income", icon: icons.confirm },
+} as const;
+
 export function Message({ text, variant = "error" }: MessageProps) {
   const scale = useScale();
   const colors = useColors();
-  const color = variant === "error" ? colors.danger : colors.categories;
+  const { icon, color: colorName } = variants[variant];
+  const color = colors[colorName];
   const styles = useMemo(() => createStyles(scale, color, colors), [scale, color, colors]);
 
   return (
     <View style={styles.container}>
-      <Image source={icons.alert} tintColor={color} style={styles.icon} />
+      <Image source={icon} tintColor={color} style={styles.icon} />
       <Text style={styles.text} accessibilityRole="alert">
         {text}
       </Text>

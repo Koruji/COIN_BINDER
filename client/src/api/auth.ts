@@ -20,6 +20,11 @@ export function updatePassword(change: PasswordChange): Promise<User> {
   return request<User>("PUT", "/me/password", change);
 }
 
+export async function deleteAccount(password: string): Promise<void> {
+  await request<void>("DELETE", "/me", { password });
+  setCsrfToken(undefined);
+}
+
 export function register(registration: Registration): Promise<void> {
   return request<void>("POST", "/register", registration);
 }
