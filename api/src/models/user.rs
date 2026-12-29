@@ -25,6 +25,11 @@ pub struct PasswordChange {
     pub logout_others: bool,
 }
 
+#[derive(serde::Deserialize)]
+pub struct AccountDeletion {
+    pub password: String,
+}
+
 #[derive(serde::Serialize, sqlx::FromRow)]
 pub struct User {
     pub id: i64,

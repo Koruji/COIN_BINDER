@@ -1,4 +1,11 @@
-import { getMe, login, logout, updatePassword, updateUsername } from "@/api/auth";
+import {
+  deleteAccount,
+  getMe,
+  login,
+  logout,
+  updatePassword,
+  updateUsername,
+} from "@/api/auth";
 import { request, setCsrfToken } from "@/api/request";
 
 const mockFetch = jest.fn();
@@ -83,6 +90,25 @@ describe("csrf token", () => {
     expect(url).toBe("http://api.test/me/password");
     expect(options).toMatchObject({ method: "PUT", body: JSON.stringify(change) });
     expect(sentHeaders()).toMatchObject({ "X-CSRF-Token": "abc" });
+  });
+
+  it("sends the password in the body to delete the account, then forgets the token", async () => {
+    setCsrfToken("abc");
+    respond();
+
+    await deleteAccount("im-a-password");
+
+    const [url, options] = mockFetch.mock.lastCall ?? [];
+    expect(url).toBe("http://api.test/me");
+    expect(options).toMatchObject({
+      method: "DELETE",
+      body: JSON.stringify({ password: "im-a-password" }),
+    });
+    expect(sentHeaders()).toMatchObject({ "X-CSRF-Token": "abc" });
+
+    respond();
+    await request("POST", "/login", credentials);
+    expect(sentHeaders()).toEqual({ "Content-Type": "application/json" });
   });
 
   it("sends the token on logout then forgets it", async () => {

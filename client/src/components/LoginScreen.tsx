@@ -14,7 +14,7 @@ type LoginScreenProps = {
 };
 
 export function LoginScreen({ onSignUp }: LoginScreenProps) {
-  const { signIn } = useAuth();
+  const { state, signIn } = useAuth();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,6 +30,8 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
     setPassword(value);
     setError(null);
   }
+
+  const accountDeleted = state.status === "anonymous" && state.accountDeleted;
 
   async function submit() {
     if (submitting) return;
@@ -49,6 +51,9 @@ export function LoginScreen({ onSignUp }: LoginScreenProps) {
 
   return (
     <AuthLayout title="Connexion">
+      {accountDeleted && !error ? (
+        <Message variant="success" text="Ton compte a bien été supprimé." />
+      ) : null}
       <FormField
         label="Adresse e-mail"
         value={email}

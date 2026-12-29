@@ -214,14 +214,53 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - auth
+      summary: Delete the logged-in user's account
+      description: >-
+        Deletes the account with its sessions, categories and expenses. This cannot be undone.
+        Limited to 5 wrong passwords in 15 minutes per account, shared with /me/password.
+        A wrong password returns 400, not 401, because the session stays valid.
+      operationId: deleteAccount
+      security:
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletion'
+            example:
+              password: im-a-password
+      responses:
+        '204':
+          description: Account deleted, session cookie removed
+        '400':
+          description: Invalid request or wrong password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Le mot de passe est incorrect
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /me/password:
     put:
       tags:
         - auth
       summary: Change the logged-in user's password
       description: >-
-        Limited to 5 wrong current passwords in 15 minutes per account. A wrong current
-        password returns 400, not 401, because the session stays valid.
+        Limited to 5 wrong passwords in 15 minutes per account, shared with DELETE /me.
+        A wrong current password returns 400, not 401, because the session stays valid.
       operationId: changePassword
       security:
         - cookieAuth: []
@@ -889,6 +928,13 @@ components:
         logout_others:
           type: boolean
           description: Closes all the other sessions of the account.
+    AccountDeletion:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
     User:
       type: object
       required: [id, email, username, created_at, password_changed_at]

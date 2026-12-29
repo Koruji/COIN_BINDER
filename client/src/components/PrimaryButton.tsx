@@ -8,6 +8,7 @@ type PrimaryButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  danger?: boolean;
 };
 
 function createStyles(scale: number, colors: Palette) {
@@ -21,6 +22,9 @@ function createStyles(scale: number, colors: Palette) {
       backgroundColor: colors.text,
       borderRadius: s(radii.small),
     },
+    danger: {
+      backgroundColor: colors.danger,
+    },
     disabled: {
       opacity: 0.5,
     },
@@ -32,7 +36,12 @@ function createStyles(scale: number, colors: Palette) {
   });
 }
 
-export function PrimaryButton({ label, onPress, disabled = false }: PrimaryButtonProps) {
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled = false,
+  danger = false,
+}: PrimaryButtonProps) {
   const scale = useScale();
   const colors = useColors();
   const styles = useMemo(() => createStyles(scale, colors), [scale, colors]);
@@ -43,7 +52,7 @@ export function PrimaryButton({ label, onPress, disabled = false }: PrimaryButto
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, disabled && styles.disabled]}
+      style={[styles.button, danger && styles.danger, disabled && styles.disabled]}
     >
       <Text style={styles.label}>{label}</Text>
     </Pressable>

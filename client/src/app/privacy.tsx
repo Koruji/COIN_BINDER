@@ -9,7 +9,7 @@ import { CONTACT, OWNER } from "@/constants/owner";
 import { fonts, Palette, useColors } from "@/constants/theme";
 import { scaled, useScale } from "@/hooks/useScale";
 
-const UPDATED_AT = "28 décembre 2026";
+const UPDATED_AT = "29 décembre 2026";
 
 function createStyles(scale: number, colors: Palette) {
   const s = (value: number) => scaled(value, scale);
@@ -219,6 +219,11 @@ export default function Privacy() {
               Une fois connecté, tu peux télécharger toi-même ton profil, tes catégories et tes
               dépenses : Paramètres, puis « Télécharger mes données ». Le fichier est au format
               JSON.
+            </Text>
+            <Text style={styles.text}>
+              Tu peux aussi supprimer ton compte : Paramètres, puis « Supprimer mon compte ». Ton
+              compte, tes catégories et tes dépenses sont effacés tout de suite. Une copie peut
+              rester 30 jours au plus dans les sauvegardes.
             </Text>
             <Text style={styles.text}>
               Pour toute autre demande, écris à {contact}. La réponse arrive sous un mois.

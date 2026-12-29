@@ -13,16 +13,21 @@ const signIn = jest.fn();
 
 beforeEach(() => {
   signIn.mockReset();
+  logOut({ status: "anonymous" });
+});
+
+function logOut(state: ReturnType<typeof useAuth>["state"]) {
   jest.mocked(useAuth).mockReturnValue({
-    state: { status: "anonymous" },
+    state,
     signIn,
     signUp: jest.fn(),
     signOut: jest.fn(),
     rename: jest.fn(),
     changePassword: jest.fn(),
+    removeAccount: jest.fn(),
     retry: jest.fn(),
   });
-});
+}
 
 async function fillAndSubmit(email: string, password: string) {
   const user = userEvent.setup();
@@ -53,6 +58,22 @@ describe("LoginScreen", () => {
     await fillAndSubmit("john@example.com", "wrong");
 
     expect(screen.getByRole("alert")).toHaveTextContent(message);
+  });
+
+  test("confirms the deletion of the account, until a login error", async () => {
+    logOut({ status: "anonymous", accountDeleted: true });
+    await render(<LoginScreen onSignUp={jest.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Ton compte a bien été supprimé.");
+
+    await userEvent.setup().press(screen.getByRole("button", { name: "Se connecter" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/obligatoires/);
+  });
+
+  test("says nothing about a deletion after a simple logout", async () => {
+    await render(<LoginScreen onSignUp={jest.fn()} />);
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("asks for both fields before calling the API", async () => {

@@ -4,7 +4,7 @@ use crate::db::create_user;
 use crate::error::AppError;
 use crate::json::AppJson;
 use crate::models::user::{
-    Credentials, PasswordChange, ProfileUpdate, Registration, SessionUser, User,
+    AccountDeletion, Credentials, PasswordChange, ProfileUpdate, Registration, SessionUser, User,
 };
 use crate::password::{hash_password, verify_password};
 use crate::rate_limit::{Key, LOGIN_WINDOW, PASSWORD_WINDOW, REGISTER_WINDOW, Rule};
@@ -292,6 +292,47 @@ pub async fn change_password(
     transaction.commit().await?;
 
     Ok(Json(user))
+}
+
+pub async fn delete_me(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    AppJson(deletion): AppJson<AccountDeletion>,
+) -> Result<impl IntoResponse, AppError> {
+    let rules = [Rule {
+        key: Key::PasswordUser(auth_user.user_id),
+        limit: state.config.login_limit_per_email,
+        window: PASSWORD_WINDOW,
+    }];
+
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
+
+    let hash = sqlx::query_scalar::<_, String>("SELECT password_hash FROM users WHERE id = $1")
+        .bind(auth_user.user_id)
+        .fetch_one(&state.pool)
+        .await
+        .inspect_err(|_| state.limiter.cancel(&rules))?;
+
+    if !verify_password(&deletion.password, &hash) {
+        return Err(AppError::Validation(
+            "Le mot de passe est incorrect".to_string(),
+        ));
+    }
+
+    state.limiter.reset(&rules[0].key);
+
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(auth_user.user_id)
+        .execute(&state.pool)
+        .await?;
+
+    Ok((
+        StatusCode::NO_CONTENT,
+        AppendHeaders([(SET_COOKIE, session::expired_cookie())]),
+    ))
 }
 
 pub async fn logout(
