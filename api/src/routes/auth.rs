@@ -299,16 +299,30 @@ pub async fn delete_me(
     auth_user: AuthUser,
     AppJson(deletion): AppJson<AccountDeletion>,
 ) -> Result<impl IntoResponse, AppError> {
+    let rules = [Rule {
+        key: Key::PasswordUser(auth_user.user_id),
+        limit: state.config.login_limit_per_email,
+        window: PASSWORD_WINDOW,
+    }];
+
+    state
+        .limiter
+        .attempt(&rules, Instant::now())
+        .map_err(AppError::TooManyRequests)?;
+
     let hash = sqlx::query_scalar::<_, String>("SELECT password_hash FROM users WHERE id = $1")
         .bind(auth_user.user_id)
         .fetch_one(&state.pool)
-        .await?;
+        .await
+        .inspect_err(|_| state.limiter.cancel(&rules))?;
 
     if !verify_password(&deletion.password, &hash) {
         return Err(AppError::Validation(
             "Le mot de passe est incorrect".to_string(),
         ));
     }
+
+    state.limiter.reset(&rules[0].key);
 
     sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(auth_user.user_id)
